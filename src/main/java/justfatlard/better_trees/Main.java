@@ -14,10 +14,13 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class Main implements ModInitializer {
 
     public static final String MOD_ID = "better-trees-justfatlard";
+    private static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     /** Vanilla leaf block → its corresponding LeafStairsBlock. Populated during onInitialize. */
     public static final Map<Block, LeafStairsBlock> LEAF_STAIRS_MAP = new LinkedHashMap<>();
@@ -119,7 +122,7 @@ public class Main implements ModInitializer {
             PandoricalApi.render().cullLeaves(true);
         }
 
-        System.out.println("[" + MOD_ID + "] Loaded better-trees");
+        LOGGER.info("Loaded better-trees");
     }
 
     /**
