@@ -13,7 +13,7 @@ Two smaller things ride along: some trees grow far larger than they should, and 
 
 After any tree finishes generating — from a sapling, from worldgen, or drawn as part of a structure — its outermost edge leaves are swapped for matching leaf stairs. Trees a structure places get the same treatment as ones that grow, so a village orchard does not stand out against the forest behind it.
 
-Every leaf in the game has stairs, azalea and flowering azalea included. So do the caps of the huge mushrooms and the huge fungi: the rim of a red mushroom, the plate of a brown one, and the wart of a crimson or warped fungus step down at their edges the same way.
+Every leaf in the game has stairs, azalea and flowering azalea included. So do the caps of the huge mushrooms and the huge fungi: the rim of a red mushroom, the plate of a brown one, and the wart of a crimson or warped fungus step down at their edges the same way. The slots vanilla leaves where a cap's skirt turns a corner, through which you could see the stem of a red one, are filled in first.
 
 **They are leaves, not decoration.** They decay when disconnected from logs, on the scheduled tick rather than a minute later, and so do vanilla leaves here: a felled crown comes down one ring per tick from where the log was, core and shell together. They block snow according to their orientation, they cannot be waterlogged, and they are walked on like stairs rather than like a full block.
 
@@ -59,7 +59,7 @@ It is not only saplings: any dropped item that places a plant gets the same one 
 
 Better Trees registers its leaf stairs through Pandorical — each one standing in for its vanilla leaf block — and applies the per-species tint through it as well. It also asks Pandorical clients to cull the inside of leaf canopies, since nobody stands in a crown to see those faces. Pandorical is required on **both** server and client; there is no vanilla-client fallback, because a client with no leaf stairs has nothing to draw.
 
-With [block-tip](https://github.com/fatlard1993/block-tip) installed, a leaf stair names itself as the leaf it is.
+With [block-tip](https://github.com/fatlard1993/block-tip) installed, a leaf stair names itself as the leaf it is, and a cap stair as the cap.
 
 ## Works with other mods
 
