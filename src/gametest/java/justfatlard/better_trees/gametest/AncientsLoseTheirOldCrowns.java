@@ -3,6 +3,7 @@ package justfatlard.better_trees.gametest;
 import justfatlard.better_trees.AncientMushrooms;
 import justfatlard.better_trees.LeafStairsBlock;
 import justfatlard.better_trees.LeafStairsProcessor;
+import justfatlard.pandorical.gametest.Pictures;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
@@ -91,6 +92,8 @@ public final class AncientsLoseTheirOldCrowns implements FabricClientGameTest {
 				capOnlyAtTop(level, fungus, Blocks.CRIMSON_STEM, 7);
 			});
 
+			// Everything above is the test; the shots below only show it, so they are a pictures run's.
+			if (!Pictures.wanted()) return;
 			look(server, x + 0.5, y + 20.0, z + 70.0, x, y + 20.0, z);
 			context.waitTicks(80);
 			context.takeScreenshot(TestScreenshotOptions.of("ancients-one-crown").withSize(WIDTH, HEIGHT).disableCounterPrefix());
