@@ -3,7 +3,7 @@
 	"id": "better-trees-justfatlard",
 	"version": "${version}",
 	"name": "Better Trees",
-	"description": "Replaces edge leaves on tree generation with leaf stair blocks for a more natural appearance.",
+	"description": "Crowns that round off in leaf stairs, rare ancient trees, and saplings that plant themselves",
 	"authors": [
 		"justfatlard"
 	],
