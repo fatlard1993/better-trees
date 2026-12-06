@@ -3,6 +3,9 @@
 		"Canopies that taper off instead of ending in a flat green cube, trees that now and then grow far larger than they should, and saplings that plant themselves."
 	],
 	"versions": {
+		"1.2.10": [
+			"Builds against Fabric API 0.168.0 and Loader 0.20.1, the suite's pin."
+		],
 		"1.2.9": [
 			"Logs through the mod's SLF4J logger, as the rest of the suite does, rather than printing to stdout.",
 			"A mod menu icon: an oak on a grass island, its crown stepped round at every edge by leaf stairs, seen like an inventory block against a clear sky.",
