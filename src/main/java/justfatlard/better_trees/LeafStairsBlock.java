@@ -12,7 +12,6 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
-import net.minecraft.world.level.block.sounds.AmbientLeavesBlockSoundPlayer;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -21,7 +20,6 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.StairsShape;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -35,7 +33,7 @@ public class LeafStairsBlock extends LeavesBlock {
     public static final EnumProperty<StairsShape> STAIRS_SHAPE = BlockStateProperties.STAIRS_SHAPE;
 
     public LeafStairsBlock(BlockBehaviour.Properties properties) {
-        super(AmbientLeavesBlockSoundPlayer.noAmbientSound(), properties);
+        super(java.util.Optional.empty(), properties);
         this.registerDefaultState(
             this.getStateDefinition().any()
                 .setValue(HORIZONTAL_FACING, Direction.NORTH)
@@ -68,7 +66,7 @@ public class LeafStairsBlock extends LeavesBlock {
     /** Prevent water (or any liquid) from being placed into this block. */
     @Override
     public boolean canPlaceLiquid(LivingEntity entity, BlockGetter level, BlockPos pos,
-                                  BlockState state, Fluid fluid) {
+                                  BlockState state, FluidState fluidState) {
         return false;
     }
 
