@@ -12,6 +12,8 @@ For what the mod is and how it plays, see [README.md](README.md).
 | `AncientMushrooms.java` | Cap stairs and the ancient form for huge mushrooms and fungi |
 | `LeafKinship.java` | Which wood a leaf belongs to, worked out from names |
 | `SelfSeeding.java` | A dropped sapling's one chance to take root |
+| `felling/Tree.java` | Which blocks a cut log's tree is, and when it is not a tree at all |
+| `felling/Felling.java` | The settings, the checks, and the fall, drawn as spinning block displays |
 | `mixin/TreeFeatureMixin.java` | Trees placed by worldgen |
 | `mixin/StructureTemplateMixin.java` | Trees a structure draws |
 | `mixin/LeafDecayMixin.java` | Decaying on the scheduled tick |
