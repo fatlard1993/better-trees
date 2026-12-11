@@ -3,11 +3,12 @@
 	"id": "better-trees-gametest",
 	"version": "1.0.0",
 	"name": "Better Trees game tests",
-	"description": "The pictures for the readme and the mod page.",
+	"description": "Whether the mod loads, what its trees do, and the pictures for the readme and the mod page.",
 	"license": "MIT",
 	"environment": "*",
 	"entrypoints": {
 		"fabric-client-gametest": [
+			"justfatlard.better_trees.gametest.SmokeTest",
 			"justfatlard.better_trees.gametest.AncientReachesTheClient",
 			"justfatlard.better_trees.gametest.AncientsLoseTheirOldCrowns",
 			"justfatlard.better_trees.gametest.Showcase"
