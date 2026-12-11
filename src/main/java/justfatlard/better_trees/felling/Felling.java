@@ -1,0 +1,688 @@
+package justfatlard.better_trees.felling;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.UUID;
+
+import org.joml.Vector3f;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import com.mojang.math.Transformation;
+
+import justfatlard.better_trees.LeafKinship;
+import justfatlard.better_trees.Main;
+import justfatlard.pandorical.api.PandoricalApi;
+import justfatlard.pandorical.api.SettingsApi;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.stats.Stats;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.util.Brightness;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Cut through the trunk and the whole tree comes down: it drops onto the stump by the height of the
+ * cut, tips over away from you, square to the world's grid, and lies on the ground, its trunk as logs
+ * on their side, its crown as leaves on the side that did not strike the ground, its branches broken
+ * off as loose logs.
+ *
+ * <p><b>Through the trunk.</b> A tree standing on more than one log at the height of the cut (a dark
+ * oak, a pale oak, a giant spruce or jungle tree) stands until every one of them is cut: while any log
+ * of the tree is left in the cut's layer among the eight blocks round the cut, a swing takes its one
+ * log as it always did, and says nothing of the rest. The last cut of the layer fells it. A one-log trunk falls at the first.
+ *
+ * <p><b>Where it lands.</b> With the cut log gone the tree drops one block onto the stump, then turns a
+ * quarter turn about the far edge of its trunk at the cut's height, so the trunk lies along the
+ * ground starting right beside the stump, at the height of the cut. The trunk is the cut's column and
+ * every column beside it carrying logs straight up from just above the cut, each for as long as its
+ * logs run; every other log is a branch.
+ *
+ * <p><b>Settling.</b> Each trunk log then settles on its own, straight down through open places, until
+ * it rests on something: the ground, or a log already settled under it. So a trunk never bridges a
+ * dip or hangs off a ledge; it lies along the ground as the ground lies. A trunk log whose place in
+ * the row is taken (a stone, a fence, a hillside) <em>snaps</em> there: that log drops as a loose log,
+ * the thing in its way is left as it was, and the pieces either side settle as any log does. A log
+ * with nothing under it for {@value #DEEPEST} blocks drops as a loose log instead of lying.
+ *
+ * <p><b>The crown.</b> Every leaf the turn carries to the trunk's lowest lying row or above lands with
+ * the trunk, unless the ground's own shape is already there: a leaf whose place is taken, by the terrain,
+ * anything standing on it, or the trunk itself, breaks into what decay would have given, saplings and
+ * apples and all, and what was there stays. A leaf the turn carries below that row, into the ground
+ * the trunk lies on, breaks wherever it lands, open or not: those are the leaves that stood beyond the
+ * trunk on the side it fell toward. A leaf that lands is lowered by as much as the trunk log beside it
+ * settled (the lowest row's log at the same distance along the trunk, or the nearest one), so the
+ * crown stays with its trunk, and its row is measured against the trunk as the turn left it. A leaf
+ * stays only where it lands against wood: once everything has landed, a leaf with no log of its own
+ * kind on any of its six faces (the fallen trunk's or any already there, by the kinship decay uses)
+ * breaks into what decay would have given, then and there. One that touches wood is set down one
+ * block from a log, as decay will read it, so it stays as long as that wood does, and decays as any
+ * leaf does once the wood is chopped away. It is never made persistent: that is a placed leaf, which
+ * would stop a neighbouring tree being felled.
+ *
+ * <p>Blocks are set down only in open places: air, or plants and snow a block would push aside, never
+ * water. Every block of the tree, every place it turns to and every place a log or leaf settles into
+ * is asked of Pandorical's work rights before the cut; a place taken while it fell gets that block's
+ * drops instead.
+ *
+ * <p>The fall is <em>declared, not streamed</em>. Each block of the tree a player could see becomes a
+ * block display standing where the block stood. Its transformation glides it one block down (vanilla's
+ * own interpolation, which moves a translation in a straight line at an even speed: a drop, though not
+ * one that gathers pace), then Pandorical's display spins turn it the quarter turn, then a second glide
+ * lowers whatever settles. The client moves them; the server sends each change once. Pandorical's
+ * moving structures would draw the tree as one mesh, but a structure only turns about the vertical
+ * (a ship yaws; it does not capsize), and a tree toppling is a turn about the horizontal.
+ *
+ * <p>The tree's blocks leave the world as the cut is made, not when it lands, so the tree cannot be
+ * chopped twice, and nothing is left standing in it while the drawing falls. A server that stops
+ * mid-fall lands every fall first, so no drawing is saved hanging in the air and no drop is lost.
+ */
+public final class Felling {
+	private Felling() {}
+
+	private static final Logger LOGGER = LoggerFactory.getLogger(Main.MOD_ID);
+
+	/** Marks the drawing of a falling tree, so one a crash saved is known on load and removed. */
+	public static final String FALLING_TAG = "better_trees_falling";
+
+	/** How far off somebody has to be able to see the fall for it to be drawn at all. */
+	private static final double WATCHED_FROM = 96;
+
+	/** The furthest a fallen log settles down looking for ground before it drops as a loose log instead. */
+	static final int DEEPEST = 24;
+
+	/** Ticks between the drawing appearing and its drop: long enough for the display to have reached the client, so it glides. */
+	private static final int SHOWN = 2;
+	/** Ticks the drop onto the stump takes: about what a block takes to fall one block. */
+	private static final int DROP = 4;
+
+	private static SettingsApi.Setting<Boolean> allowed;
+	private static SettingsApi.Setting<Integer> largest;
+	private static SettingsApi.Setting<Boolean> wanted;
+
+	/** Trees falling now, landed in order. */
+	private static final List<Fall> FALLING = new ArrayList<>();
+	/** The displays drawing them, so a stray one is known on load. */
+	private static final Set<UUID> DRAWN = new HashSet<>();
+	/** Strays found loading, taken away on the next tick rather than in the middle of their chunk's load. */
+	private static final List<Display.BlockDisplay> STRAYS = new ArrayList<>();
+
+	private record Drop(BlockPos at, List<ItemStack> stacks) {}
+
+	/** A log or leaf set down at {@code at}, or dropped as {@code stacks} if that place is taken by then. */
+	private record Lay(BlockPos at, BlockState state, List<ItemStack> stacks) {}
+
+	/** One block's drawing: {@code about} is the turn's pivot in its own frame, {@code settle} how far it lowers after the turn. */
+	private record Piece(Display.BlockDisplay display, Vector3f about, int settle) {}
+
+	/** Where the fall has got to. Each step is told to the clients once, as its tick comes. */
+	private enum Stage { SHOWN, DROPPING, TURNING, SETTLING }
+
+	/** {@code spread} is how far the dust of its landing reaches from the middle, sideways. */
+	private static final class Fall {
+		final ServerLevel level;
+		final List<Piece> drawing;
+		final Vector3f axis;
+		final int turnTicks;
+		final long dropsAt;
+		final long turnsAt;
+		final long settlesAt;
+		final long landsAt;
+		final List<Lay> lays;
+		final List<Drop> drops;
+		final Vec3 middle;
+		final Vec3 spread;
+		final BlockState sound;
+		Stage stage = Stage.SHOWN;
+
+		Fall(ServerLevel level, List<Piece> drawing, Vector3f axis, int turnTicks, long now, List<Lay> lays,
+				List<Drop> drops, Vec3 middle, Vec3 spread, BlockState sound) {
+			this.level = level;
+			this.drawing = drawing;
+			this.axis = axis;
+			this.turnTicks = turnTicks;
+			int settleTicks = 0;
+			for (Piece piece : drawing) settleTicks = Math.max(settleTicks, settleTicks(piece.settle()));
+			this.dropsAt = now + SHOWN;
+			// One more tick before the turn: the glide is sent with the next tick's entity updates, the spin at once.
+			this.turnsAt = dropsAt + DROP + 1;
+			this.settlesAt = turnsAt + turnTicks;
+			this.landsAt = drawing.isEmpty() ? now : settlesAt + settleTicks;
+			this.lays = lays;
+			this.drops = drops;
+			this.middle = middle;
+			this.spread = spread;
+			this.sound = sound;
+		}
+	}
+
+	public static void register() {
+		allowed = PandoricalApi.settings().serverGroup(Main.MOD_ID, "Better Trees")
+			.toggle("fellingAllowed", "Trees fall whole", true)
+			.describe("Chopping a tree's trunk with an axe brings the whole tree down. Each player can still turn it off for themselves");
+		largest = PandoricalApi.settings().serverGroup(Main.MOD_ID, "Better Trees")
+			.number("fellingLargest", "Largest tree felled whole", 16, 1024, 16, 256)
+			.describe("In logs. A bigger tree is chopped a log at a time")
+			.enabledWhen(allowed, true);
+		wanted = PandoricalApi.settings().group(Main.MOD_ID, "Better Trees")
+			.toggle("felling", "Fell whole trees", true)
+			.describe("Chop a trunk with an axe and the tree comes down. Sneak to take just the one log")
+			.shownWhen(player -> allowed.get(player));
+
+		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
+			if (!(level instanceof ServerLevel server) || !(player instanceof ServerPlayer chopper)) return;
+			try {
+				chopped(server, chopper, pos, state);
+			} catch (RuntimeException error) {
+				LOGGER.error("[{}] Felling the tree at {} failed", Main.MOD_ID, pos, error);
+			}
+		});
+		ServerTickEvents.END_SERVER_TICK.register(Felling::tick);
+		// Before the world saves, so the drawings are gone and the drops are lying in it.
+		ServerLifecycleEvents.SERVER_STOPPING.register(server -> landAll());
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+			FALLING.clear();
+			DRAWN.clear();
+			STRAYS.clear();
+		});
+		// A drawing saved by a server that never stopped cleanly, found as its chunk loads.
+		ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+			if (entity instanceof Display.BlockDisplay display && display.entityTags().contains(FALLING_TAG)
+					&& !DRAWN.contains(display.getUUID())) {
+				STRAYS.add(display);
+			}
+		});
+	}
+
+	/** Whether chopping this log, as this player, now, brings its tree down. */
+	private static boolean fells(ServerPlayer player, BlockState state, ItemStack tool) {
+		return state.is(BlockTags.LOGS)
+			&& !player.isShiftKeyDown()
+			&& tool.is(ItemTags.AXES)
+			&& allowed.get(player)
+			&& wanted.get(player);
+	}
+
+	/** A log has just been broken by a player: vanilla has dropped it, and wears the axe for it, the only wear felling costs. */
+	static void chopped(ServerLevel level, ServerPlayer player, BlockPos cut, BlockState cutState) {
+		ItemStack tool = player.getMainHandItem();
+		if (!fells(player, cutState, tool)) return;
+
+		Tree.Found found = Tree.find(level, cut, cutState, largest.get(player));
+		if (found.tree() == null) {
+			if (found.refusal() == Tree.Refusal.TOO_BIG) {
+				player.sendOverlayMessage(Component.literal("Too big to fell whole: it comes down a log at a time"));
+			}
+			return;
+		}
+		Tree tree = found.tree();
+
+		// A trunk of more than one log stands until the last of them at this height is cut, and says nothing.
+		if (!uncut(tree, cut).isEmpty()) return;
+
+		// Away from the player, square to the world's grid, so the trunk lies along a row of blocks.
+		Vec3 from = Vec3.atCenterOf(cut).subtract(player.getEyePosition());
+		if (from.x * from.x + from.z * from.z < 1.0E-4) from = player.getLookAngle();
+		Direction nearest = Direction.getApproximateNearest(from.x, 0, from.z);
+		Direction toward = nearest.getAxis() == Direction.Axis.Y ? Direction.SOUTH : nearest;
+		Vec3 away = Vec3.atLowerCornerOf(toward.getUnitVec3i());
+
+		// It turns about the trunk's far edge, at the cut's height: where its foot is once it has dropped onto the stump.
+		Set<BlockPos> trunk = trunk(tree, cut);
+		int beyond = 0;
+		for (BlockPos log : trunk) beyond = Math.max(beyond, along(log, cut, toward));
+		Vec3 pivot = new Vec3(cut.getX() + 0.5 + away.x * (0.5 + beyond), cut.getY(), cut.getZ() + 0.5 + away.z * (0.5 + beyond));
+		// The turn that carries straight up to straight away: about up x away, right-handed.
+		Vec3 axis = new Vec3(0, 1, 0).cross(away).normalize();
+
+		// Every check before any change: every block and every place one turns to.
+		List<Map.Entry<BlockPos, BlockState>> blocks = new ArrayList<>(tree.logs.entrySet());
+		blocks.addAll(tree.leaves.entrySet());
+		Map<BlockPos, BlockPos> turned = new HashMap<>();
+		for (Map.Entry<BlockPos, BlockState> block : blocks) {
+			BlockPos landing = turned(block.getKey(), pivot, axis);
+			if (!level.hasChunkAt(landing)) return;
+			if (!mayBreak(level, player, block.getKey(), block.getValue())
+					|| !mayBreak(level, player, landing, level.getBlockState(landing))) {
+				refused(player);
+				return;
+			}
+			turned.put(block.getKey(), landing);
+		}
+
+		// What drops is worked out while it still stands, a trunk log's or a leaf's own drops too, for a
+		// place it lands that is taken by then.
+		boolean dropping = !player.preventsBlockDrops();
+		ItemStack axe = tool.copy();
+		Map<BlockPos, List<ItemStack>> stacks = new HashMap<>();
+		for (Map.Entry<BlockPos, BlockState> block : blocks) {
+			boolean log = tree.logs.containsKey(block.getKey());
+			stacks.put(block.getKey(), dropping ? Block.getDrops(block.getValue(), level, block.getKey(), null,
+				log ? player : null, log ? axe : ItemStack.EMPTY) : List.of());
+		}
+
+		Landing landing = new Landing(level, tree, cut);
+		Map<BlockPos, Integer> settled = new HashMap<>();
+		List<Drop> drops = new ArrayList<>();
+		List<Lay> lays = new ArrayList<>();
+		int row = cut.getY();
+
+		// The trunk, lowest first, so a log lying on another settles onto it.
+		Direction.Axis lying = toward.getAxis();
+		List<BlockPos> trunkLogs = new ArrayList<>(trunk);
+		trunkLogs.sort(Comparator.comparingInt((BlockPos log) -> turned.get(log).getY()).thenComparingInt(log -> along(log, cut, toward)));
+		TreeMap<Integer, Integer> sinks = new TreeMap<>();
+		for (BlockPos log : trunkLogs) {
+			BlockPos at = turned.get(log);
+			BlockPos rest = landing.settle(at);
+			if (rest == null) {
+				addDrop(drops, at, stacks.get(log));
+				continue;
+			}
+			BlockState state = tree.logs.get(log);
+			if (state.hasProperty(BlockStateProperties.AXIS)) state = state.setValue(BlockStateProperties.AXIS, lying);
+			landing.claim(rest);
+			lays.add(new Lay(rest, state, stacks.get(log)));
+			int sink = at.getY() - rest.getY();
+			settled.put(log, sink);
+			if (at.getY() == row) sinks.merge(along(at, cut, toward), sink, Math::min);
+		}
+
+		// The crown: below the trunk's row it breaks, at or above it lands with the trunk, where the ground leaves room.
+		List<Map.Entry<BlockPos, BlockState>> leaves = new ArrayList<>(tree.leaves.entrySet());
+		leaves.sort(Comparator.comparingInt(leaf -> turned.get(leaf.getKey()).getY()));
+		for (Map.Entry<BlockPos, BlockState> leaf : leaves) {
+			BlockPos at = turned.get(leaf.getKey());
+			if (at.getY() < row) {
+				addDrop(drops, at, stacks.get(leaf.getKey()));
+				continue;
+			}
+			int sink = nearest(sinks, along(at, cut, toward));
+			BlockPos rest = at.below(sink);
+			if (!landing.clear(rest)) {
+				addDrop(drops, rest, stacks.get(leaf.getKey()));
+				continue;
+			}
+			landing.claim(rest);
+			lays.add(new Lay(rest, leaf.getValue(), stacks.get(leaf.getKey())));
+			settled.put(leaf.getKey(), sink);
+		}
+
+		// Branches break off where they hit.
+		for (BlockPos log : tree.logs.keySet()) {
+			if (!trunk.contains(log)) addDrop(drops, turned.get(log), stacks.get(log));
+		}
+
+		// And every place something settles into is asked as well, before anything changes.
+		for (Lay lay : lays) {
+			if (!mayBreak(level, player, lay.at(), level.getBlockState(lay.at()))) {
+				refused(player);
+				return;
+			}
+		}
+
+		// The drawing, before the blocks go, so it is lit as the tree was.
+		List<Display.BlockDisplay> displays = watched(level, pivot) ? draw(level, tree, blocks, cut) : List.of();
+
+		for (Map.Entry<BlockPos, BlockState> block : blocks) {
+			level.setBlock(block.getKey(), block.getValue().getFluidState().createLegacyBlock(), Block.UPDATE_ALL);
+		}
+		for (BlockState log : tree.logs.values()) {
+			player.awardStat(Stats.BLOCK_MINED.get(log.getBlock()));
+			player.causeFoodExhaustion(0.005F);
+		}
+
+		// The pivot in each display's own frame, which is the block's frame lowered by the drop.
+		Vec3 dropped = pivot.add(0, 1, 0);
+		List<Piece> drawing = new ArrayList<>(displays.size());
+		for (Display.BlockDisplay display : displays) {
+			BlockPos of = display.blockPosition();
+			drawing.add(new Piece(display, new Vector3f((float) (dropped.x - display.getX()), (float) (dropped.y - display.getY()),
+				(float) (dropped.z - display.getZ())), settled.getOrDefault(of, 0)));
+		}
+
+		Vec3 middle = landing(Vec3.atCenterOf(cut.above(tree.height / 2)).subtract(0, 1, 0), pivot, axis);
+		Vec3 spread = new Vec3(Math.max(1, Math.abs(away.x) * tree.height / 2.0), 0.5,
+			Math.max(1, Math.abs(away.z) * tree.height / 2.0));
+		// A quarter turn takes longer the taller the tree, as one falling does.
+		int ticks = Math.clamp(Math.round(8 * Math.sqrt(tree.height)), 14, 40);
+		Fall fall = new Fall(level, drawing, new Vector3f((float) axis.x, (float) axis.y, (float) axis.z), ticks,
+			level.getServer().getTickCount(), lays, drops, middle, spread, cutState);
+		if (drawing.isEmpty()) {
+			land(fall);
+			return;
+		}
+		FALLING.add(fall);
+	}
+
+	private static void refused(ServerPlayer player) {
+		player.sendOverlayMessage(Component.literal("Part of this tree, or where it would fall, is somebody else's"));
+	}
+
+	private static void addDrop(List<Drop> drops, BlockPos at, List<ItemStack> stacks) {
+		if (stacks != null && !stacks.isEmpty()) drops.add(new Drop(at, stacks));
+	}
+
+	/** Where a block of the tree lies once it has dropped one block and turned. */
+	static BlockPos turned(BlockPos pos, Vec3 pivot, Vec3 axis) {
+		return BlockPos.containing(landing(Vec3.atCenterOf(pos).subtract(0, 1, 0), pivot, axis));
+	}
+
+	/** Where a point comes to rest: a quarter turn about the axis through the pivot. */
+	static Vec3 landing(Vec3 point, Vec3 pivot, Vec3 axis) {
+		Vec3 from = point.subtract(pivot);
+		// Rodrigues' rotation at 90 degrees: the cosine term is nought and the sine is one.
+		return pivot.add(axis.cross(from)).add(axis.scale(axis.dot(from)));
+	}
+
+	/** How far along {@code toward} a position is from the cut, in blocks. */
+	private static int along(BlockPos pos, BlockPos cut, Direction toward) {
+		return (pos.getX() - cut.getX()) * toward.getStepX() + (pos.getZ() - cut.getZ()) * toward.getStepZ();
+	}
+
+	/** The value at the nearest key, the nearer the stump on a tie; nought for none. */
+	private static int nearest(TreeMap<Integer, Integer> sinks, int along) {
+		Map.Entry<Integer, Integer> below = sinks.floorEntry(along);
+		Map.Entry<Integer, Integer> above = sinks.ceilingEntry(along);
+		if (below == null && above == null) return 0;
+		if (below == null) return above.getValue();
+		if (above == null) return below.getValue();
+		return along - below.getKey() <= above.getKey() - along ? below.getValue() : above.getValue();
+	}
+
+	/** The logs of the tree still standing in the cut's own layer, among the eight blocks round it. */
+	static List<BlockPos> uncut(Tree tree, BlockPos cut) {
+		List<BlockPos> uncut = new ArrayList<>();
+		for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+			BlockPos next = cut.offset(dx, 0, dz);
+			if (tree.logs.containsKey(next)) uncut.add(next);
+		}
+		return uncut;
+	}
+
+	/**
+	 * The trunk: the cut's column, and every column beside it carrying logs straight up from just above
+	 * the cut (two at least, so a branch stepping out there is not taken for one), each from just above
+	 * the cut for as long as its logs run. Every other log is a branch.
+	 */
+	static Set<BlockPos> trunk(Tree tree, BlockPos cut) {
+		Set<BlockPos> trunk = new HashSet<>();
+		BlockPos over = cut.above();
+		List<BlockPos> feet = new ArrayList<>();
+		feet.add(over);
+		for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+			BlockPos foot = over.offset(dx, 0, dz);
+			if ((dx != 0 || dz != 0) && tree.logs.containsKey(foot) && tree.logs.containsKey(foot.above())) feet.add(foot);
+		}
+		for (BlockPos foot : feet) {
+			for (BlockPos at = foot; tree.logs.containsKey(at); at = at.above()) trunk.add(at);
+		}
+		return trunk;
+	}
+
+	/** Where things come to rest as the tree lands: the world as it will be once the tree has gone, less what has already landed. */
+	private static final class Landing {
+		private final ServerLevel level;
+		private final Tree tree;
+		private final BlockPos cut;
+		private final Set<BlockPos> taken = new HashSet<>();
+
+		Landing(ServerLevel level, Tree tree, BlockPos cut) {
+			this.level = level;
+			this.tree = tree;
+			this.cut = cut;
+		}
+
+		/** Whether something may come to rest here: open now, or the tree's own place, and not landed in. */
+		boolean clear(BlockPos at) {
+			if (taken.contains(at) || level.isOutsideBuildHeight(at) || !level.hasChunkAt(at)) return false;
+			return tree.has(at) || at.equals(cut) || open(level, at);
+		}
+
+		void claim(BlockPos at) {
+			taken.add(at);
+		}
+
+		/** Straight down from {@code at} to whatever holds it up; null if {@code at} is taken, or nothing does within reach. */
+		BlockPos settle(BlockPos at) {
+			if (!clear(at)) return null;
+			BlockPos rest = at;
+			for (int fallen = 0; fallen < DEEPEST; fallen++) {
+				if (!clear(rest.below())) return rest;
+				rest = rest.below();
+			}
+			return clear(rest.below()) ? null : rest;
+		}
+	}
+
+	/** Whether a fallen block may be set down here: open air, or something a placed block would push aside, but no water. */
+	private static boolean open(ServerLevel level, BlockPos at) {
+		BlockState there = level.getBlockState(at);
+		return there.canBeReplaced() && there.getFluidState().isEmpty();
+	}
+
+	/** A drop that would land inside the ground or a wall is set on top of it instead, if it can be. */
+	private static BlockPos standing(ServerLevel level, BlockPos at) {
+		BlockPos.MutableBlockPos up = at.mutable();
+		for (int i = 0; i < 8; i++) {
+			if (!level.hasChunkAt(up)) break;
+			if (level.getBlockState(up).getCollisionShape(level, up).isEmpty()) return up.immutable();
+			up.move(0, 1, 0);
+		}
+		return at;
+	}
+
+	/** Whether glue, a claim or anything else registered with Pandorical's work rights says no. */
+	private static boolean mayBreak(ServerLevel level, ServerPlayer player, BlockPos pos, BlockState state) {
+		return PandoricalApi.workRights().mayBreak(level, player.getUUID(), pos, state);
+	}
+
+	/** Whether anybody near enough to see it would see it fall, rather than stand still and vanish. */
+	private static boolean watched(ServerLevel level, Vec3 at) {
+		for (ServerPlayer player : level.players()) {
+			if (player.distanceToSqr(at) <= WATCHED_FROM * WATCHED_FROM && PandoricalApi.displaySpins().canSpin(player)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * A block display for every block of the tree with a face showing. The middle of a crown is
+	 * hidden by its own outside, so it is not drawn, which in a big oak is most of its leaves.
+	 */
+	private static List<Display.BlockDisplay> draw(ServerLevel level, Tree tree, List<Map.Entry<BlockPos, BlockState>> blocks,
+			BlockPos cut) {
+		// Lit as the open air over the tree is, held for the fall: a display takes its light from
+		// where it stands, which for a log is the log it replaced, dark until the light catches up.
+		BlockPos over = cut.above(tree.height + 1);
+		Brightness light = new Brightness(level.getBrightness(LightLayer.BLOCK, over), level.getBrightness(LightLayer.SKY, over));
+		List<Display.BlockDisplay> drawing = new ArrayList<>();
+		for (Map.Entry<BlockPos, BlockState> block : blocks) {
+			if (!shows(tree, cut, block.getKey())) continue;
+			Display.BlockDisplay display = new Display.BlockDisplay(EntityTypes.BLOCK_DISPLAY, level);
+			display.setPos(block.getKey().getX(), block.getKey().getY(), block.getKey().getZ());
+			display.setBlockState(block.getValue());
+			display.setBrightnessOverride(light);
+			display.addTag(FALLING_TAG);
+			drawing.add(display);
+		}
+		for (Display.BlockDisplay display : drawing) {
+			DRAWN.add(display.getUUID());
+			level.addFreshEntity(display);
+		}
+		return drawing;
+	}
+
+	private static boolean shows(Tree tree, BlockPos cut, BlockPos pos) {
+		for (Direction side : Direction.values()) {
+			BlockPos next = pos.relative(side);
+			if (next.equals(cut) || !tree.has(next)) return true;
+		}
+		return false;
+	}
+
+	/** Ticks a block takes to settle this far, about as long as falling it would take; nought for none. */
+	private static int settleTicks(int blocks) {
+		return blocks <= 0 ? 0 : Math.clamp(Math.round(5 * Math.sqrt(blocks)), 3, 20);
+	}
+
+	/** Lowered this far below where it stood, gliding there over {@code ticks}. */
+	private static void lower(Display.BlockDisplay display, float by, int ticks) {
+		display.setTransformationInterpolationDelay(0);
+		display.setTransformationInterpolationDuration(ticks);
+		display.setTransformation(new Transformation(new Vector3f(0, -by, 0), null, null, null));
+	}
+
+	private static void tick(MinecraftServer server) {
+		if (!STRAYS.isEmpty()) {
+			for (Display.BlockDisplay stray : STRAYS) stray.discard();
+			STRAYS.clear();
+		}
+		if (FALLING.isEmpty()) return;
+		long now = server.getTickCount();
+		Iterator<Fall> falls = FALLING.iterator();
+		while (falls.hasNext()) {
+			Fall fall = falls.next();
+			if (fall.landsAt <= now) {
+				falls.remove();
+				landQuietly(fall);
+				continue;
+			}
+			try {
+				advance(fall, now);
+			} catch (RuntimeException error) {
+				// Drawn wrong is no reason to lose the tree: it lands now instead.
+				falls.remove();
+				LOGGER.error("[{}] Drawing a felled tree's fall failed", Main.MOD_ID, error);
+				landQuietly(fall);
+			}
+		}
+	}
+
+	/** Tells the clients the next step of the fall, as its tick comes: the drop, the turn, the settling. */
+	private static void advance(Fall fall, long now) {
+		if (fall.stage == Stage.SHOWN && fall.dropsAt <= now) {
+			for (Piece piece : fall.drawing) lower(piece.display(), 1, DROP);
+			fall.stage = Stage.DROPPING;
+		}
+		if (fall.stage == Stage.DROPPING && fall.turnsAt <= now) {
+			for (Piece piece : fall.drawing) {
+				PandoricalApi.displaySpins().spin(piece.display(), piece.about(), fall.axis, 90F / fall.turnTicks, fall.turnTicks);
+			}
+			fall.stage = Stage.TURNING;
+		}
+		if (fall.stage == Stage.TURNING && fall.settlesAt <= now) {
+			for (Piece piece : fall.drawing) {
+				if (piece.settle() > 0) lower(piece.display(), 1 + piece.settle(), settleTicks(piece.settle()));
+			}
+			fall.stage = Stage.SETTLING;
+		}
+	}
+
+	/** Every tree still in the air comes down now. Never throws: it runs as the server stops. */
+	private static void landAll() {
+		List<Fall> falls = new ArrayList<>(FALLING);
+		FALLING.clear();
+		for (Fall fall : falls) landQuietly(fall);
+	}
+
+	private static void landQuietly(Fall fall) {
+		try {
+			land(fall);
+		} catch (RuntimeException error) {
+			LOGGER.error("[{}] Landing a felled tree failed", Main.MOD_ID, error);
+		}
+	}
+
+	private static void land(Fall fall) {
+		for (Piece piece : fall.drawing) {
+			DRAWN.remove(piece.display().getUUID());
+			piece.display().discard();
+		}
+		ServerLevel level = fall.level;
+		// The wood first, so each leaf is judged by what lies beside it once everything has landed.
+		for (Lay lay : fall.lays) {
+			if (!leaf(lay.state())) set(level, lay, lay.state());
+		}
+		for (Lay lay : fall.lays) {
+			if (!leaf(lay.state())) continue;
+			// Touching its own wood it reads one block from a log, as decay will read it, so it stays until
+			// that wood is chopped away; touching none it breaks now, rather than lie a moment and decay.
+			if (level.hasChunkAt(lay.at()) && touchesWood(level, lay.at(), lay.state())) {
+				set(level, lay, lay.state().trySetValue(LeavesBlock.DISTANCE, 1));
+			} else {
+				for (ItemStack stack : lay.stacks()) Block.popResource(level, standing(level, lay.at()), stack);
+			}
+		}
+		for (Drop drop : fall.drops) {
+			BlockPos at = standing(level, drop.at());
+			for (ItemStack stack : drop.stacks()) Block.popResource(level, at, stack);
+		}
+		Vec3 middle = fall.middle;
+		Vec3 spread = fall.spread;
+		// Its own wood breaking, loud and low: the sound of a lot of it hitting the ground at once.
+		fall.sound.getSounds(level).breakSound().ifPresent(sound ->
+			level.playSound(null, middle.x, middle.y, middle.z, sound, SoundSource.BLOCKS, 2.0F, 0.6F));
+		// One call, so one packet to each player, however long the trunk lies.
+		level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, fall.sound), middle.x, middle.y, middle.z,
+			60, spread.x, spread.y, spread.z, 0.1);
+	}
+
+	/** Sets a landed block down, or drops what it would have given if its place was taken while it fell. */
+	private static void set(ServerLevel level, Lay lay, BlockState state) {
+		if (level.hasChunkAt(lay.at()) && open(level, lay.at())) {
+			if (!level.getBlockState(lay.at()).isAir()) level.destroyBlock(lay.at(), true);
+			level.setBlock(lay.at(), state, Block.UPDATE_ALL);
+		} else {
+			for (ItemStack stack : lay.stacks()) Block.popResource(level, standing(level, lay.at()), stack);
+		}
+	}
+
+	private static boolean leaf(BlockState state) {
+		return state.getBlock() instanceof LeavesBlock;
+	}
+
+	/** Whether a log this leaf's decay counts as its own wood lies against one of its faces. */
+	private static boolean touchesWood(ServerLevel level, BlockPos at, BlockState leaf) {
+		for (Direction side : Direction.values()) {
+			BlockPos next = at.relative(side);
+			if (!level.hasChunkAt(next)) continue;
+			BlockState there = level.getBlockState(next);
+			if (there.is(BlockTags.LOGS) && LeafKinship.keeps(leaf, there)) return true;
+		}
+		return false;
+	}
+
+	/** For tests: the trees in the air now. */
+	public static int falling() {
+		return FALLING.size();
+	}
+}

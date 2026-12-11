@@ -11,6 +11,7 @@
 			"justfatlard.better_trees.gametest.SmokeTest",
 			"justfatlard.better_trees.gametest.AncientReachesTheClient",
 			"justfatlard.better_trees.gametest.AncientsLoseTheirOldCrowns",
+			"justfatlard.better_trees.gametest.WholeTreesFall",
 			"justfatlard.better_trees.gametest.Showcase"
 		]
 	},

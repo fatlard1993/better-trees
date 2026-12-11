@@ -122,6 +122,8 @@ public class Main implements ModInitializer {
             PandoricalApi.render().cullLeaves(true);
         }
 
+        justfatlard.better_trees.felling.Felling.register();
+
         LOGGER.info("Loaded better-trees");
     }
 
