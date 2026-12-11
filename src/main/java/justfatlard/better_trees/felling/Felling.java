@@ -221,9 +221,18 @@ public final class Felling {
 		});
 	}
 
-	/** Whether chopping this log, as this player, now, brings its tree down. */
-	private static boolean fells(ServerPlayer player, BlockState state, ItemStack tool) {
+	/**
+	 * Whether chopping this log, as this player, now, brings its tree down: if it stands as a tree.
+	 * Asked by other mods through {@link justfatlard.better_trees.api.TreeFelling}.
+	 *
+	 * <p>Only an upright log: one on its side is a fallen trunk or a branch, which comes away alone.
+	 * A fallen trunk keeps its crown, so without this every log of it but the last would be held back
+	 * by the thick-trunk rule as a trunk not yet cut through, and a branch cut would bring down the wood
+	 * above it.
+	 */
+	public static boolean fells(ServerPlayer player, BlockState state, ItemStack tool) {
 		return state.is(BlockTags.LOGS)
+			&& (!state.hasProperty(BlockStateProperties.AXIS) || state.getValue(BlockStateProperties.AXIS) == Direction.Axis.Y)
 			&& !player.isShiftKeyDown()
 			&& tool.is(ItemTags.AXES)
 			&& allowed.get(player)

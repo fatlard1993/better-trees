@@ -117,6 +117,9 @@ public final class WholeTreesFall implements FabricClientGameTest {
 			// A fallen trunk is wood on the ground, not a tree: chopping it takes the one log, and nothing falls again.
 			session.onServer(server -> {
 				ServerLevel level = server.overworld();
+				var lying = level.getBlockState(felled.east());
+				check(!justfatlard.better_trees.api.TreeFelling.fells(session.player(), lying),
+					"Better Trees says it would fell the fallen trunk at " + felled.east() + ": " + lying);
 				check(session.player().gameMode.destroyBlock(felled.east()), "the fallen log at " + felled.east() + " would not break");
 				check(Felling.falling() == 0, "chopping the fallen trunk at " + felled.east() + " felled it again");
 			});
