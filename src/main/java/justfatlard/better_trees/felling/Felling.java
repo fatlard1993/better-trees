@@ -524,8 +524,9 @@ public final class Felling {
 	}
 
 	/**
-	 * A block display for every block of the tree with a face showing. The middle of a crown is
-	 * hidden by its own outside, so it is not drawn, which in a big oak is most of its leaves.
+	 * A block display for every block of the tree the standing tree shows a face of
+	 * ({@link #shows}). The deep middle of a crown draws nothing in the world, so it is not drawn
+	 * falling either, which in a big oak is most of its leaves.
 	 */
 	private static List<Display.BlockDisplay> draw(ServerLevel level, Tree tree, List<Map.Entry<BlockPos, BlockState>> blocks,
 			BlockPos cut) {
@@ -550,12 +551,40 @@ public final class Felling {
 		return drawing;
 	}
 
-	private static boolean shows(Tree tree, BlockPos cut, BlockPos pos) {
+	/**
+	 * Whether the standing tree draws any face of this block, so the falling one must too. A face is
+	 * hidden only by what hides it in the world: an opaque block of the tree against it, or, between
+	 * two leaves, the far leaf being walled in, which is Pandorical's buried-leaf culling, the culling
+	 * this mod asks every client for. Leaves are see-through, so a block merely surrounded by the tree
+	 * is not hidden: the trunk through the crown and the leaves just under its surface are both seen.
+	 */
+	static boolean shows(Tree tree, BlockPos cut, BlockPos pos) {
+		boolean leaf = leaf(tree.leaves.get(pos));
 		for (Direction side : Direction.values()) {
 			BlockPos next = pos.relative(side);
-			if (next.equals(cut) || !tree.has(next)) return true;
+			BlockState there = next.equals(cut) ? null : state(tree, next);
+			if (there == null) return true;
+			if (there.isSolidRender()) continue;
+			if (leaf && leaf(there) && walledIn(tree, cut, next)) continue;
+			return true;
 		}
 		return false;
+	}
+
+	/** A leaf of the tree with leaves or opaque blocks of it on all six sides. */
+	private static boolean walledIn(Tree tree, BlockPos cut, BlockPos pos) {
+		for (Direction side : Direction.values()) {
+			BlockPos next = pos.relative(side);
+			BlockState there = next.equals(cut) ? null : state(tree, next);
+			if (there == null || !(leaf(there) || there.isSolidRender())) return false;
+		}
+		return true;
+	}
+
+	/** The block of the tree at a place, or null if the tree has none there. */
+	private static BlockState state(Tree tree, BlockPos pos) {
+		BlockState log = tree.logs.get(pos);
+		return log != null ? log : tree.leaves.get(pos);
 	}
 
 	/** Ticks a block takes to settle this far, about as long as falling it would take; nought for none. */
@@ -676,7 +705,7 @@ public final class Felling {
 	}
 
 	private static boolean leaf(BlockState state) {
-		return state.getBlock() instanceof LeavesBlock;
+		return state != null && state.getBlock() instanceof LeavesBlock;
 	}
 
 	/** Whether a log this leaf's decay counts as its own wood lies against one of its faces. */

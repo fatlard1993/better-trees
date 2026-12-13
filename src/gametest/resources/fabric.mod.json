@@ -12,6 +12,7 @@
 			"justfatlard.better_trees.gametest.AncientReachesTheClient",
 			"justfatlard.better_trees.gametest.AncientsLoseTheirOldCrowns",
 			"justfatlard.better_trees.gametest.WholeTreesFall",
+			"justfatlard.better_trees.gametest.FallingTreesAreDrawnWhole",
 			"justfatlard.better_trees.gametest.Showcase"
 		]
 	},
