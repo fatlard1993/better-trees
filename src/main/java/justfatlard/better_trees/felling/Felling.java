@@ -41,12 +41,18 @@ import net.minecraft.util.Brightness;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.state.properties.StairsShape;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * Cut through the trunk and the whole tree comes down: it drops onto the stump by the height of the
@@ -340,7 +346,7 @@ public final class Felling {
 				continue;
 			}
 			landing.claim(rest);
-			lays.add(new Lay(rest, leaf.getValue(), stacks.get(leaf.getKey())));
+			lays.add(new Lay(rest, turned(leaf.getValue(), axis), stacks.get(leaf.getKey())));
 			settled.put(leaf.getKey(), sink);
 		}
 
@@ -409,6 +415,73 @@ public final class Felling {
 		Vec3 from = point.subtract(pivot);
 		// Rodrigues' rotation at 90 degrees: the cosine term is nought and the sine is one.
 		return pivot.add(axis.cross(from)).add(axis.scale(axis.dot(from)));
+	}
+
+	/**
+	 * A leaf stair as it lies once the quarter turn has carried it: the stair whose step fills the
+	 * eighths of a block the turned one fills. The drawing turns the stair with the tree, so this is
+	 * what keeps the crown the shape it fell as when the drawing gives way to blocks. A stair can
+	 * only stand on a half of the block, top or bottom, so a step turned onto its side (one running
+	 * along the turn's axis) has no stair of its own, and lies as the stair it differs from by the
+	 * fewest eighths. Anything else lies as it stood.
+	 */
+	static BlockState turned(BlockState state, Vec3 axis) {
+		if (!state.hasProperty(BlockStateProperties.HORIZONTAL_FACING) || !state.hasProperty(BlockStateProperties.HALF)
+				|| !state.hasProperty(BlockStateProperties.STAIRS_SHAPE)) {
+			return state;
+		}
+		int wanted = 0;
+		int filled = eighths(state);
+		for (int i = 0; i < 8; i++) {
+			if ((filled & 1 << i) == 0) continue;
+			Vec3 from = eighth(i);
+			wanted |= 1 << eighthAt(axis.cross(from).add(axis.scale(axis.dot(from))));
+		}
+		BlockState best = state;
+		int bestMiss = Integer.MAX_VALUE;
+		for (Direction facing : Direction.Plane.HORIZONTAL) {
+			for (Half half : Half.values()) {
+				for (StairsShape shape : StairsShape.values()) {
+					BlockState candidate = state.setValue(BlockStateProperties.HORIZONTAL_FACING, facing)
+						.setValue(BlockStateProperties.HALF, half).setValue(BlockStateProperties.STAIRS_SHAPE, shape);
+					int miss = Integer.bitCount(eighths(candidate) ^ wanted);
+					if (miss < bestMiss) {
+						best = candidate;
+						bestMiss = miss;
+					}
+				}
+			}
+		}
+		return best;
+	}
+
+	/** Which eighths of its block a stair fills, one bit each, read off vanilla's own stair of the same properties. */
+	private static int eighths(BlockState stairs) {
+		VoxelShape shape = Blocks.OAK_STAIRS.defaultBlockState()
+			.setValue(BlockStateProperties.HORIZONTAL_FACING, stairs.getValue(BlockStateProperties.HORIZONTAL_FACING))
+			.setValue(BlockStateProperties.HALF, stairs.getValue(BlockStateProperties.HALF))
+			.setValue(BlockStateProperties.STAIRS_SHAPE, stairs.getValue(BlockStateProperties.STAIRS_SHAPE))
+			.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+		int filled = 0;
+		for (int i = 0; i < 8; i++) {
+			Vec3 middle = eighth(i).add(0.5, 0.5, 0.5);
+			for (AABB box : shape.toAabbs()) {
+				if (box.contains(middle)) {
+					filled |= 1 << i;
+					break;
+				}
+			}
+		}
+		return filled;
+	}
+
+	/** The middle of an eighth of a block, from the block's middle. */
+	private static Vec3 eighth(int i) {
+		return new Vec3((i & 1) == 0 ? -0.25 : 0.25, (i & 2) == 0 ? -0.25 : 0.25, (i & 4) == 0 ? -0.25 : 0.25);
+	}
+
+	private static int eighthAt(Vec3 from) {
+		return (from.x > 0 ? 1 : 0) | (from.y > 0 ? 2 : 0) | (from.z > 0 ? 4 : 0);
 	}
 
 	/** How far along {@code toward} a position is from the cut, in blocks. */
