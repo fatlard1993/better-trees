@@ -614,6 +614,7 @@ public final class Felling {
 			display.setPos(block.getKey().getX(), block.getKey().getY(), block.getKey().getZ());
 			display.setBlockState(block.getValue());
 			display.setBrightnessOverride(light);
+			display.setViewRange(viewRange(tree));
 			display.addTag(FALLING_TAG);
 			drawing.add(display);
 		}
@@ -622,6 +623,17 @@ public final class Felling {
 			level.addFreshEntity(display);
 		}
 		return drawing;
+	}
+
+	/**
+	 * How far off, in a display's own unit of 64 blocks, its piece is drawn. A client draws a display
+	 * only so far from where the display stands, which is where its block stood, not where its
+	 * drawing has got to; at vanilla's one, a player the fall counts as watching saw the pieces
+	 * further from them vanish, and nothing of it from past 64 blocks. So: as far as anybody counted
+	 * as watching it, and the height of the tree again, which is the furthest a piece is carried.
+	 */
+	static float viewRange(Tree tree) {
+		return (float) ((WATCHED_FROM + tree.height) / 64.0);
 	}
 
 	/**

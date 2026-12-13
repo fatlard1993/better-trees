@@ -14,6 +14,7 @@
 			"justfatlard.better_trees.gametest.WholeTreesFall",
 			"justfatlard.better_trees.gametest.FallingTreesAreDrawnWhole",
 			"justfatlard.better_trees.gametest.FallenLeafStairsTurnWithTheTree",
+			"justfatlard.better_trees.gametest.FallingTreesAreSeenFromAfar",
 			"justfatlard.better_trees.gametest.Showcase"
 		]
 	},

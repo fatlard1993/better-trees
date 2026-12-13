@@ -1,1 +1,4 @@
 accessWidener	v2	official
+
+# A falling tree is drawn as far off as the server counts somebody as watching it (Felling.draw).
+accessible	method	net/minecraft/world/entity/Display	setViewRange	(F)V
