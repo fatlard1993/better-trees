@@ -8,7 +8,7 @@ Three smaller things ride along: some trees grow far larger than they should, a 
 
 ## Leaf Stairs
 
-After any tree finishes generating — from a sapling, from worldgen, or drawn as part of a structure — its outermost edge leaves are swapped for matching leaf stairs. Trees a structure places get the same treatment as ones that grow, so a village orchard does not stand out against the forest behind it.
+After any tree finishes generating, from a sapling, from worldgen or drawn as part of a structure, its outermost edge leaves are swapped for matching leaf stairs. Trees a structure places get the same treatment as ones that grow, so a village orchard does not stand out against the forest behind it.
 
 Every leaf in the game has stairs, azalea and flowering azalea included. So do the caps of the huge mushrooms and the huge fungi: the rim of a red mushroom, the plate of a brown one, and the wart of a crimson or warped fungus step down at their edges the same way. The slots vanilla leaves where a cap's skirt turns a corner, through which you could see the stem of a red one, are filled in first.
 
@@ -24,7 +24,7 @@ Here a leaf only counts wood of its own species. Fell an oak and its leaves come
 
 ## Ancient Trees
 
-A small chance — 0.5%, during worldgen only — that a tree generates as its larger fancy or mega variant instead of the normal form, for the species that have one. Big enough to be worth walking to, rare enough that finding one is an event.
+A small chance, 0.5% and during worldgen only, that a tree generates as its larger fancy or mega variant instead of the normal form, for the species that have one. Big enough to be worth walking to, rare enough that finding one is an event.
 
 **Worldgen only, deliberately.** A sapling never grows one, because a rarity you can plant for is a crop. You come across them; you do not farm them.
 
@@ -64,7 +64,7 @@ The fall is drawn by Pandorical on the clients that can draw it. Where nobody ne
 
 Saplings fall out of trees by the thousand and are picked up by nobody. Left alone they sit as items until they despawn, which is the one thing a seed does not do.
 
-A dropped sapling lying on ground it could grow in gets **one chance** to take root there, at about 60%, rolled once — not once per tick, because a repeated roll of any size is a certainty given long enough. The ones that fail despawn the way they always did, so a forest floor does not carpet over.
+A dropped sapling lying on ground it could grow in gets **one chance** to take root there, at about 60%, rolled once. Not once per tick, because a repeated roll of any size is a certainty given long enough. The ones that fail despawn the way they always did, so a forest floor does not carpet over.
 
 It waits a minute first, so a sapling you are walking over to collect, or a stack set down for a moment, is not planted under you. A minute is well short of vanilla's five-minute despawn, so a seed that takes has genuinely been left.
 
@@ -78,7 +78,7 @@ With [block-tip](https://github.com/fatlard1993/block-tip) installed, a leaf sta
 
 ### Pandorical
 
-Better Trees registers its leaf stairs through Pandorical — each one standing in for its vanilla leaf block — and applies the per-species tint through it as well, and draws a felled tree falling with its display spins. It also asks Pandorical clients to cull the inside of leaf canopies, since nobody stands in a crown to see those faces. Pandorical is required on **both** server and client; there is no vanilla-client fallback, because a client with no leaf stairs has nothing to draw.
+Better Trees registers its leaf stairs through Pandorical, each one standing in for its vanilla leaf block, and applies the per-species tint through it as well, and draws a felled tree falling with its display spins. It also asks Pandorical clients to cull the inside of leaf canopies, since nobody stands in a crown to see those faces. Pandorical is required on **both** server and client; there is no vanilla-client fallback, because a client with no leaf stairs has nothing to draw.
 
 ### Compatibility
 
