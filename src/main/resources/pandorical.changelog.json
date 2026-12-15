@@ -20,7 +20,7 @@
 			"Runs on Minecraft 26.4."
 		],
 		"1.2.11": [
-			"The demo's guide is Forester as a villager, where npcd is installed."
+			"Forester, a villager, meets you in its demo."
 		],
 		"1.2.8": [
 			"The mods that do the same job are listed as conflicts, so the loader says so at startup, and the readme says why."
@@ -29,7 +29,7 @@
 			"A tree generating with the world only re-sends blocks it put into a neighbouring chunk, and a sapling growing re-sends nothing twice."
 		],
 		"1.2.6": [
-			"A demo to play in PvP Dimensions' onboarding."
+			"A short demo to play, from Play demo on its page in the mod menu."
 		],
 		"1.2.1": [
 			"An ancient tree or mushroom wears one crown, at the top: the one it grew from no longer hangs round its trunk as a ring.",
