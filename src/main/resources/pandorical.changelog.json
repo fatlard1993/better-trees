@@ -4,6 +4,10 @@
 		"Canopies that taper off instead of ending in a flat green cube, trees that come down whole when you cut through the trunk, trees that now and then grow far larger than they should, and saplings that plant themselves."
 	],
 	"versions": {
+		"1.3.2": [
+			"Names the mods that do the same job as conflicts, so the loader says so at startup, and the readme says why.",
+			"Cut through a tree's trunk with an axe and the whole tree comes down, tipping away from you and lying where it fell, its logs on their side ready to chop up."
+		],
 		"1.3.1": [
 			"A falling tree is drawn whole: its trunk no longer goes missing inside its crown, and the leaves just under the crown's surface fall with it instead of leaving it hollow.",
 			"The leaf stairs round a felled tree's crown land turned with the tree, so the crown keeps the shape it fell as.",
