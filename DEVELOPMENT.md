@@ -23,6 +23,18 @@ For what the mod is and how it plays, see [README.md](README.md).
 | `mixin/ItemEntityMixin.java` | The dropped sapling's timer |
 | `integration/LeafTipRegistration.java` | block-tip naming |
 
+## Leaves And Their Own Wood
+
+**Worked out from names, not from a table.** A mod shipping `walnut_log` and `walnut_leaves` is handled the day it is installed, with no datapack and no entry to add. The few that do not follow the rule - azalea, which grows on oak, and bamboo - are named individually.
+
+**Unknown means yes.** A block whose name says nothing gets vanilla's own answer. Support is only ever taken away when the neighbour is certainly a different tree, because being wrong in that direction deletes somebody's canopy and being wrong in the other leaves it exactly as it was.
+
+This mod's leaf stairs are covered for free: they are leaves, and their names carry their species the same way vanilla's do.
+
+## Ancient Trees From Worldgen Only
+
+Saplings used to roll for an ancient too, at about 1%, which quietly made an ancient a crop: plant enough and you get one, and the rarity that made it worth walking to was gone. The roll is gated on the tree being placed into a chunk that is still generating rather than into a world that already exists, because a sapling growing runs the very same feature — deleting the sapling path alone would have left the worldgen roll firing for saplings anyway.
+
 ## Building
 
 Better Trees builds against Pandorical's live source, not a published artifact: `settings.gradle` includes `../pandorical`. It also compiles against block-tip's jar for the optional tip integration, so build that first.
