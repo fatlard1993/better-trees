@@ -35,7 +35,11 @@
 		"issues": "https://github.com/fatlard1993/better-trees/issues"
 	},
 	"conflicts": {
-		"leavesbegone": "*"
+		"leavesbegone": "*",
+		"fallingtree": "*",
+		"mr_fast_leaf_decay": "*",
+		"fast-leaf-decay": "*",
+		"fldf": "*"
 	},
 	"custom": {
 		"modmenu": {

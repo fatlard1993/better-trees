@@ -84,6 +84,8 @@ Better Trees registers its leaf stairs through Pandorical — each one standing 
 
 Leaves Be Gone hurries leaf decay too, which Better Trees already does for felled crowns; its manifest lists it as a conflict, so the loader says so at startup.
 
+FallingTree fells trees too, and the Fast Leaf Decay mods clear leaves after a tree comes down. Each is listed as a conflict in this mod's manifest, so the loader says so at startup.
+
 ### Development
 
 Installing, building and the map of the source are in [DEVELOPMENT.md](DEVELOPMENT.md).
