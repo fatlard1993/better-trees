@@ -20,9 +20,6 @@
 			"Sneak to take just the one log, or turn it off for yourself on the mod's settings page; operators can turn it off for everyone and cap how big a tree falls whole.",
 			"Only natural trees fall: nothing built against the logs, no leaves placed by hand, and never into anybody's glue."
 		],
-		"1.2.12": [
-			"Runs on Minecraft 26.4."
-		],
 		"1.2.11": [
 			"Forester, a villager, meets you in its demo."
 		],
