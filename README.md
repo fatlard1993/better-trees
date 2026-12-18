@@ -1,6 +1,6 @@
 # Better Trees
 
-<a href="https://fatlard1993.github.io/ender-index/mod/github/fatlard1993/better-trees"><img src="https://fatlard1993.github.io/ender-index/badge.svg" alt="Listed on ender index" height="20"></a>
+<a href="https://fatlard1993.github.io/ender-index/mod/github/fatlard1993/better-trees"><img src="https://fatlard1993.github.io/ender-index/badge.svg" alt="Get it on ender index"></a>
 
 Canopies that taper instead of ending in a flat cube, and saplings that behave like seeds.
 
