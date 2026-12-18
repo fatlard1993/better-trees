@@ -1,6 +1,5 @@
 package justfatlard.better_trees.gametest;
 
-import justfatlard.better_trees.AncientMushrooms;
 import justfatlard.better_trees.LeafStairsProcessor;
 import justfatlard.pandorical.gametest.Pictures;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -16,7 +15,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The pictures for the readme and the mod page, in a generated world: a forest as this mod grows
- * it, an ancient oak, and huge mushrooms, one of them ancient.
+ * it, and an ancient oak.
  *
  * <p>The forest is the mod's own worldgen, found by its biome: canopies that taper off rather than
  * ending in a flat green cube are a thing only a real forest shows. An ancient is a one in two
@@ -74,19 +73,6 @@ public final class Showcase implements FabricClientGameTest {
 			});
 			frame(server, Vec3.atBottomCenterOf(oak).add(0, 16, 0), 30, -8, 150);
 			Pictures.shoot(context, connection, "ancient");
-
-			BlockPos red = server.computeOnServer(s -> Pictures.dryGround(s.overworld(), oak.getX() - 22, oak.getZ() + 4, 6, SOIL));
-			BlockPos brown = server.computeOnServer(s -> Pictures.dryGround(s.overworld(), oak.getX() - 30, oak.getZ() - 8, 6, SOIL));
-			BlockPos small = server.computeOnServer(s -> Pictures.dryGround(s.overworld(), oak.getX() - 14, oak.getZ() - 6, 6, SOIL));
-			check(red != null && brown != null && small != null, "no dry ground for the mushrooms");
-			server.runCommand("place feature minecraft:huge_red_mushroom %d %d %d".formatted(red.getX(), red.getY(), red.getZ()));
-			server.runCommand("place feature minecraft:huge_brown_mushroom %d %d %d".formatted(brown.getX(), brown.getY(), brown.getZ()));
-			server.runCommand("place feature minecraft:huge_red_mushroom %d %d %d".formatted(small.getX(), small.getY(), small.getZ()));
-			context.waitTicks(10);
-			server.runOnServer(s -> AncientMushrooms.finish(s.overworld(), RandomSource.create(SEED), red,
-				Blocks.MUSHROOM_STEM.defaultBlockState(), Blocks.RED_MUSHROOM_BLOCK.defaultBlockState(), null, true));
-			frame(server, Vec3.atBottomCenterOf(red).add(-4, 7, -2), 26, 1, 165);
-			Pictures.shoot(context, connection, "mushrooms");
 		}
 	}
 
