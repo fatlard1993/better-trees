@@ -1,5 +1,7 @@
 # Better Trees
 
+<a href="https://fatlard1993.github.io/ender-index/mod/github/fatlard1993/better-trees"><img src="https://fatlard1993.github.io/ender-index/badge.svg" alt="Listed on ender index" height="20"></a>
+
 Canopies that taper instead of ending in a flat cube, and saplings that behave like seeds.
 
 A vanilla tree stops dead at the edge of its outermost leaf block, which from any distance reads as a green box with a trunk under it. This replaces those edge leaves with **stair-shaped leaves**, so a canopy rounds off the way a real one does. It is a small change made in a lot of places at once, and the result is a skyline rather than a stack of cubes.
