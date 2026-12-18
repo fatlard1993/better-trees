@@ -8,7 +8,7 @@ A vanilla tree stops dead at the edge of its outermost leaf block, which from an
 
 Three smaller things ride along: some trees grow far larger than they should, a tree chopped at the trunk comes down whole, and a sapling nobody picks up eventually plants itself.
 
-## Leaf Stairs
+## Leaf stairs
 
 After any tree finishes generating, from a sapling, from worldgen or drawn as part of a structure, its outermost edge leaves are swapped for matching leaf stairs. Trees a structure places get the same treatment as ones that grow, so a village orchard does not stand out against the forest behind it.
 
@@ -18,13 +18,13 @@ Every leaf in the game has stairs, azalea and flowering azalea included. So do t
 
 **They are tinted to match their parent.** Biome-dependent foliage colour for most species, fixed tints for spruce and birch, untinted for cherry, pale oak and azalea. Poplars get stairs too, in all three of their colours.
 
-## Leaves Keep To Their Own Wood
+## Leaves keep to their own wood
 
 Vanilla asks only whether there is *a* log within six blocks. So a birch beam run through a wall holds a felled oak's crown up in the air, and clearing a tree farm leaves a shell of somebody else's leaves standing in it.
 
 Here a leaf only counts wood of its own species. Fell an oak and its leaves come down, whatever else is nearby; build with any log you like and nothing sticks to it. Leaves do not prop each other up across species either, so an oak canopy touching a birch one keeps its own edges.
 
-## Ancient Trees
+## Ancient trees
 
 A small chance, 0.5% and during worldgen only, that a tree generates as its larger fancy or mega variant instead of the normal form, for the species that have one. Big enough to be worth walking to, rare enough that finding one is an event.
 
@@ -38,7 +38,7 @@ An ancient wears one crown, at the top. The crown of the tree it grew from comes
 
 Huge mushrooms and huge fungi go ancient at the same odds: a red mushroom as a domed cap on a thick stem twice the height, a brown one as a plate the width of a house, a crimson or warped fungus as a stem a dozen blocks taller under a pagoda of wart lit through with shroomlight.
 
-## Whole Trees Fall
+## Whole trees fall
 
 Cut through a tree's trunk with an axe and the whole tree comes down: it drops onto the stump, tips over away from you, straight along the ground's grid, and lies where it fell. Its trunk lands flat beside the stump, logs lying on their side ready to chop up. Its crown lands with it: every leaf that comes down level with the trunk or above it and lands against wood stays a leaf, and stays put until you chop that wood away. The leaves driven down into the ground below the trunk break as decay would have broken them, saplings, sticks and apples included, and so do those that land with no log against them, or where the ground or something on it is already in that spot. Its branches break off as loose logs. It costs the axe one point, the swing that cut it, however big the tree.
 
@@ -50,7 +50,7 @@ Cut it higher up and only what is above the cut falls; the rest stays as a stump
 
 **Sneak to take one log.** Or turn it off for yourself on Better Trees' page of the mod menu (`/pandorical settings better-trees-justfatlard felling false` without Pandorical). Operators can turn it off for everyone, and set the largest tree that falls whole, 256 logs unless they say otherwise; a bigger one is chopped a log at a time, and says so.
 
-**A fallen trunk is just wood.** Chop it a log at a time, or a crack at a time with Powerstrike's enchantment. So is a branch: cutting a log that lies on its side never brings anything down.
+**A fallen trunk is just wood.** Chop it a log at a time, or a crack at a time with [Powerstrike](https://github.com/fatlard1993/powerstrike)'s enchantment. So is a branch: cutting a log that lies on its side never brings anything down.
 
 **Only trees.** It has to look like nothing else before it falls, because a felled log cabin cannot be put back:
 
@@ -62,7 +62,7 @@ Cut it higher up and only what is above the cut falls; the rest stays as a stump
 
 The fall is drawn by Pandorical on the clients that can draw it. Where nobody near can, the tree comes down at once, lying where it would have landed. Logs and leaves only lie down in open places, air or grass, flowers and snow they knock aside, never water; one that meets anything else drops there instead.
 
-## Self-Seeding Saplings
+## Self-seeding saplings
 
 Saplings fall out of trees by the thousand and are picked up by nobody. Left alone they sit as items until they despawn, which is the one thing a seed does not do.
 
@@ -72,7 +72,7 @@ It waits a minute first, so a sapling you are walking over to collect, or a stac
 
 It is not only saplings: any dropped item that places a plant gets the same one chance, and the plant itself decides whether it could live where it lies.
 
-## Works With Other Mods
+## Works with other mods
 
 With [block-tip](https://github.com/fatlard1993/block-tip) installed, a leaf stair names itself as the leaf it is, and a cap stair as the cap.
 
@@ -80,13 +80,11 @@ With [block-tip](https://github.com/fatlard1993/block-tip) installed, a leaf sta
 
 ### Pandorical
 
-Better Trees registers its leaf stairs through Pandorical, each one standing in for its vanilla leaf block, and applies the per-species tint through it as well, and draws a felled tree falling with its display spins. It also asks Pandorical clients to cull the inside of leaf canopies, since nobody stands in a crown to see those faces. Pandorical is required on **both** server and client; there is no vanilla-client fallback, because a client with no leaf stairs has nothing to draw.
+Better Trees registers its leaf stairs through Pandorical, each one standing in for its vanilla leaf block, and applies the per-species tint through it as well, and draws a felled tree falling with its display spins. It also asks Pandorical clients to cull the inside of leaf canopies, since nobody stands in a crown to see those faces. [Pandorical](https://github.com/fatlard1993/pandorical) is required on **both** server and client; there is no vanilla-client fallback, because a client with no leaf stairs has nothing to draw. The server needs [Fabric API](https://modrinth.com/mod/fabric-api) as well.
 
 ### Compatibility
 
-Leaves Be Gone hurries leaf decay too, which Better Trees already does for felled crowns; its manifest lists it as a conflict, so the loader says so at startup.
-
-FallingTree fells trees too, and the Fast Leaf Decay mods clear leaves after a tree comes down. Each is listed as a conflict in this mod's manifest, so the loader says so at startup.
+FallingTree fells trees too, and Leaves Be Gone and the Fast Leaf Decay mods hurry leaf decay, which Better Trees already does for felled crowns. Each is listed as a conflict in this mod's manifest, so the loader says so at startup.
 
 ### Development
 
