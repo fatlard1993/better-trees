@@ -4,6 +4,8 @@
 
 Canopies that taper instead of ending in a flat cube, and saplings that behave like seeds.
 
+![Oak and spruce forest seen from above, each canopy stepping down at its edges instead of ending in a flat green box](screenshots/forest.jpg)
+
 A vanilla tree stops dead at the edge of its outermost leaf block, which from any distance reads as a green box with a trunk under it. This replaces those edge leaves with **stair-shaped leaves**, so a canopy rounds off the way a real one does. It is a small change made in a lot of places at once, and the result is a skyline rather than a stack of cubes.
 
 Three smaller things ride along: some trees grow far larger than they should, a tree chopped at the trunk comes down whole, and a sapling nobody picks up eventually plants itself.
@@ -25,6 +27,8 @@ Vanilla asks only whether there is *a* log within six blocks. So a birch beam ru
 Here a leaf only counts wood of its own species. Fell an oak and its leaves come down, whatever else is nearby; build with any log you like and nothing sticks to it. Leaves do not prop each other up across species either, so an oak canopy touching a birch one keeps its own edges.
 
 ## Ancient trees
+
+![An ancient oak with a trunk two logs thick and a crown high above the hill, an ordinary oak behind it for scale](screenshots/ancient.jpg)
 
 A small chance, 0.5% and during worldgen only, that a tree generates as its larger fancy or mega variant instead of the normal form, for the species that have one. Big enough to be worth walking to, rare enough that finding one is an event.
 
