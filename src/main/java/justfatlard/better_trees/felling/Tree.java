@@ -17,7 +17,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * The tree a cut log belongs to: every log of its species standing on or above the cut and joined to
- * it, and every leaf that would have nothing left to hold it once those logs are gone.
+ * it, and every leaf those logs hold that no other tree holds as closely.
  *
  * <p>Found before anything is touched, and refused rather than guessed at. A felled tree that turns
  * out to have been somebody's log cabin cannot be put back, while a tree that will not fell is
@@ -35,8 +35,10 @@ import net.minecraft.world.level.block.state.BlockState;
  * </ul>
  *
  * <p>Leaves are counted by the rule they decay by, the mod's own: a leaf is held up only by wood of
- * its own species within six leaves of it. One a neighbouring tree of the same kind still holds stays
- * standing, which is what decay would have done with it anyway.
+ * its own species within six leaves of it. Where a neighbour of the same kind could hold it too, as in
+ * any forest whose crowns touch, the leaf goes with whichever wood is nearer, and stays when they are
+ * as near as each other. So the crown splits along the seam between the trees, and what stands is
+ * still held: a leaf nearer the neighbour is reached through leaves nearer it too.
  */
 public final class Tree {
 	/** Vanilla's reach for leaf support: a leaf further than this from its wood decays. */
@@ -133,9 +135,9 @@ public final class Tree {
 		Refusal unseen = spread(level, queue, near, leafStates, LEAF_REACH * 2, mostLeaves * 2);
 		if (unseen != null) return refused(unseen);
 
-		// What still holds each of them once the tree is gone: kin wood that is not falling, counted
-		// out through kin leaves exactly as decay counts it. Anything twice the reach out cannot hold
-		// a leaf within reach of the tree, so the region searched above is enough.
+		// How far each of them is from kin wood that is not falling, counted out through kin leaves
+		// exactly as decay counts it. Anything twice the reach out cannot hold a leaf within reach of
+		// the tree, so the region searched above is enough.
 		Map<BlockPos, Integer> held = new HashMap<>();
 		for (Map.Entry<BlockPos, BlockState> leaf : leafStates.entrySet()) {
 			for (Direction side : Direction.values()) {
@@ -163,7 +165,8 @@ public final class Tree {
 		Map<BlockPos, BlockState> leaves = new LinkedHashMap<>();
 		int natural = 0;
 		for (Map.Entry<BlockPos, Integer> leaf : near.entrySet()) {
-			if (leaf.getValue() > LEAF_REACH || held.containsKey(leaf.getKey())) continue;
+			Integer standing = held.get(leaf.getKey());
+			if (leaf.getValue() > LEAF_REACH || standing != null && standing <= leaf.getValue()) continue;
 			BlockState state = leafStates.get(leaf.getKey());
 			// A leaf put down by hand on this tree: somebody's hedge, or their treehouse. Leave it all.
 			if (state.getValue(LeavesBlock.PERSISTENT)) return refused(Refusal.NOT_A_TREE);

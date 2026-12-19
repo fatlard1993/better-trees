@@ -67,7 +67,9 @@ public final class WholeTreesFall implements FabricClientGameTest {
 			BlockPos crowned = home.get().offset(10, 0, -16);
 			BlockPos dipped = home.get().offset(10, 0, -32);
 			BlockPos dark = home.get().offset(10, 0, -52);
-			for (BlockPos at : new BlockPos[] {felled, kept, sneaked, worn, blocked, guarded, crowned, dipped}) {
+			BlockPos thicket = home.get().offset(10, 0, -72);
+			BlockPos neighbour = thicket.south(4);
+			for (BlockPos at : new BlockPos[] {felled, kept, sneaked, worn, blocked, guarded, crowned, dipped, thicket, neighbour}) {
 				console(session, "place feature minecraft:birch %d %d %d".formatted(at.getX(), at.getY(), at.getZ()));
 			}
 			console(session, "place feature minecraft:dark_oak %d %d %d".formatted(dark.getX(), dark.getY(), dark.getZ()));
@@ -319,6 +321,34 @@ public final class WholeTreesFall implements FabricClientGameTest {
 				}
 			});
 
+			// Two birches whose crowns run together, as in any dense forest: the cut one falls with its own
+			// side of the canopy, and the neighbour keeps its side whole.
+			AtomicInteger neighbourLeaves = new AtomicInteger();
+			AtomicInteger neighbourLogs = new AtomicInteger();
+			session.onServer(server -> {
+				ServerLevel level = server.overworld();
+				check(count(level, thicket, true) >= 4 && count(level, neighbour, true) >= 4, "no pair of birches grew at " + thicket);
+				int seam = 0;
+				for (BlockPos pos : BlockPos.betweenClosed(thicket.offset(-2, 1, 1), thicket.offset(2, 14, 3))) {
+					if (level.getBlockState(pos).getBlock() instanceof LeavesBlock) seam++;
+				}
+				check(seam > 0, "the birches at " + thicket + " and " + neighbour + " grew no leaves between them");
+				neighbourLeaves.set(leaves(level, neighbour.offset(-3, 1, -1), neighbour.offset(3, 14, 3)));
+				neighbourLogs.set(trunk(level, neighbour));
+				fell(session, thicket);
+			});
+			session.waitTicks(60);
+			session.onServer(server -> {
+				ServerLevel level = server.overworld();
+				check(Felling.falling() == 0, "the birch at " + thicket + " never landed");
+				int over = leaves(level, thicket.offset(-3, 3, -3), thicket.offset(3, 14, 1));
+				check(over == 0, "leaves of the birch at " + thicket + " hang where it stood: " + over);
+				int ownSide = leaves(level, neighbour.offset(-3, 1, -1), neighbour.offset(3, 14, 3));
+				check(ownSide == neighbourLeaves.get(), "the neighbour at " + neighbour + " lost leaves of its own side: "
+					+ ownSide + " of " + neighbourLeaves.get() + " left");
+				check(trunk(level, neighbour) == neighbourLogs.get(), "the neighbour at " + neighbour + " fell with it");
+			});
+
 			// A place it would land that somebody's rights guard: the tree stands, all but the cut log.
 			session.onServer(server -> {
 				ServerLevel level = server.overworld();
@@ -396,6 +426,15 @@ public final class WholeTreesFall implements FabricClientGameTest {
 			if (state.getBlock() instanceof LeavesBlock && state.getValue(LeavesBlock.DISTANCE) != 1) return pos.immutable();
 		}
 		return null;
+	}
+
+	/** The logs in the column a trunk stands in. */
+	private static int trunk(ServerLevel level, BlockPos foot) {
+		int found = 0;
+		for (BlockPos pos : BlockPos.betweenClosed(foot, foot.above(14))) {
+			if (level.getBlockState(pos).is(BlockTags.LOGS)) found++;
+		}
+		return found;
 	}
 
 	/** An operator's command: the player in a test world is not one. */
