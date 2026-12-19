@@ -4,6 +4,10 @@
 		"Canopies that taper off instead of ending in a flat green cube, trees that come down whole when you cut through the trunk, trees that now and then grow far larger than they should, and saplings that plant themselves."
 	],
 	"versions": {
+		"1.3.4": [
+			"The readme shows the mod at work in pictures that each earn their place, cropped to their subject and no heavier than a readme needs.",
+			"A tree whose crown runs into a neighbour's of its kind falls with its own share of the leaves, each leaf going with whichever trunk is nearer, so a dense forest can be felled."
+		],
 		"1.3.2": [
 			"Names the mods that do the same job as conflicts, so the loader says so at startup, and the readme says why.",
 			"Cut through a tree's trunk with an axe and the whole tree comes down, tipping away from you and lying where it fell, its logs on their side ready to chop up."
