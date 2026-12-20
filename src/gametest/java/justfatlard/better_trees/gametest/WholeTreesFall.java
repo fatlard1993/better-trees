@@ -20,6 +20,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -36,7 +37,8 @@ import net.minecraft.world.phys.AABB;
  * snaps off and drops, and the thing there stays. A dark oak, standing on four logs, stands until the
  * last of them is cut. With the player's own setting off, or sneaking, the same swing takes one log
  * and the rest stands; a place it would land that somebody's work rights guard keeps the whole tree
- * standing. The guard is a stand-in, set by the test.
+ * standing. The guard is a stand-in, set by the test. However big a tree is, it falls whole: a giant
+ * of more logs than any limit the mod ever set comes down from one cut like the birch.
  */
 public final class WholeTreesFall implements FabricClientGameTest {
 	/** The one place the stand-in guard refuses, while set. */
@@ -69,6 +71,7 @@ public final class WholeTreesFall implements FabricClientGameTest {
 			BlockPos dark = home.get().offset(10, 0, -52);
 			BlockPos thicket = home.get().offset(10, 0, -72);
 			BlockPos neighbour = thicket.south(4);
+			BlockPos giant = home.get().offset(10, 0, -100);
 			for (BlockPos at : new BlockPos[] {felled, kept, sneaked, worn, blocked, guarded, crowned, dipped, thicket, neighbour}) {
 				console(session, "place feature minecraft:birch %d %d %d".formatted(at.getX(), at.getY(), at.getZ()));
 			}
@@ -347,6 +350,39 @@ public final class WholeTreesFall implements FabricClientGameTest {
 				check(ownSide == neighbourLeaves.get(), "the neighbour at " + neighbour + " lost leaves of its own side: "
 					+ ownSide + " of " + neighbourLeaves.get() + " left");
 				check(trunk(level, neighbour) == neighbourLogs.get(), "the neighbour at " + neighbour + " fell with it");
+			});
+
+			// A giant: a trunk under a mass of 1,134 logs and a crown, more than the 1,024 felling was ever let take.
+			AtomicInteger giantLogs = new AtomicInteger();
+			session.onServer(server -> {
+				ServerLevel level = server.overworld();
+				for (BlockPos pos : BlockPos.betweenClosed(giant.offset(-6, 0, -6), giant.offset(6, 22, 6))) {
+					level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+				}
+				BlockState log = Blocks.BIRCH_LOG.defaultBlockState();
+				for (int y = 0; y < 4; y++) {
+					level.setBlock(giant.above(y), log, Block.UPDATE_CLIENTS);
+					giantLogs.incrementAndGet();
+				}
+				for (BlockPos pos : BlockPos.betweenClosed(giant.offset(-4, 4, -4), giant.offset(4, 17, 4))) {
+					level.setBlock(pos, log, Block.UPDATE_CLIENTS);
+					giantLogs.incrementAndGet();
+				}
+				BlockState leaf = Blocks.BIRCH_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1);
+				for (BlockPos pos : BlockPos.betweenClosed(giant.offset(-4, 18, -4), giant.offset(4, 18, 4))) {
+					level.setBlock(pos, leaf, Block.UPDATE_CLIENTS);
+				}
+				check(giantLogs.get() > 1024, "the giant at " + giant + " has only " + giantLogs.get() + " logs");
+				fell(session, giant);
+			});
+			session.waitTicks(80);
+			session.onServer(server -> {
+				ServerLevel level = server.overworld();
+				check(Felling.falling() == 0, "the giant at " + giant + " never landed");
+				for (BlockPos pos : BlockPos.betweenClosed(giant.offset(-4, 1, -4), giant.offset(4, 18, 4))) {
+					check(!level.getBlockState(pos).is(BlockTags.LOGS) && !(level.getBlockState(pos).getBlock() instanceof LeavesBlock),
+						"the giant at " + giant + " of " + giantLogs.get() + " logs still stands at " + pos.immutable());
+				}
 			});
 
 			// A place it would land that somebody's rights guard: the tree stands, all but the cut log.

@@ -51,9 +51,7 @@ public final class Tree {
 		/** Nothing of a tree above the cut: the last log, a lone one, or a build. Said to nobody. */
 		NOT_A_TREE,
 		/** Reaches into a chunk that is not loaded. Said to nobody; chopping it is as ever. */
-		UNSEEN,
-		/** Larger than the server lets fall at once. */
-		TOO_BIG
+		UNSEEN
 	}
 
 	/** Every log that falls, the cut one excepted, with the state it had. */
@@ -78,16 +76,20 @@ public final class Tree {
 	public record Found(Tree tree, Refusal refusal) {}
 
 	/**
+	 * However big or old it is. A tree's size is bounded by what grew, so nothing here counts: a
+	 * build is stopped by the first log of it found touching something no tree grows against, before
+	 * the rest of it is walked.
+	 *
 	 * @param cut      where the log was, already broken
 	 * @param cutState what it was
-	 * @param mostLogs the largest tree, in logs, allowed to fall whole
 	 */
-	public static Found find(ServerLevel level, BlockPos cut, BlockState cutState, int mostLogs) {
+	public static Found find(ServerLevel level, BlockPos cut, BlockState cutState) {
 		String species = LeafKinship.speciesOf(cutState);
 		if (species == null) return refused(Refusal.NOT_A_TREE);
 
 		// The logs: joined by any of the 26 neighbours, since a fancy oak's or an acacia's branches
-		// step out diagonally, and never below the cut, so what is under it stays as a stump.
+		// step out diagonally, and never below the cut, so what is under it stays as a stump. Each
+		// touches nothing built against it; the cut's own level may stand on anything: it is the ground.
 		Map<BlockPos, BlockState> logs = new LinkedHashMap<>();
 		ArrayDeque<BlockPos> queue = new ArrayDeque<>();
 		queue.add(cut);
@@ -99,23 +101,18 @@ public final class Tree {
 				if (!level.hasChunkAt(next)) return refused(Refusal.UNSEEN);
 				BlockState state = level.getBlockState(next);
 				if (!state.is(BlockTags.LOGS) || !species.equals(LeafKinship.speciesOf(state))) continue;
+				for (Direction side : Direction.values()) {
+					if (side == Direction.DOWN && next.getY() == cut.getY()) continue;
+					BlockPos against = next.relative(side);
+					if (against.equals(cut)) continue;
+					if (!level.hasChunkAt(against)) return refused(Refusal.UNSEEN);
+					if (!natural(level.getBlockState(against))) return refused(Refusal.NOT_A_TREE);
+				}
 				logs.put(next, state);
-				if (logs.size() > mostLogs) return refused(Refusal.TOO_BIG);
 				queue.add(next);
 			}
 		}
 		if (logs.isEmpty()) return refused(Refusal.NOT_A_TREE);
-
-		// Nothing built against it. The cut's own level may stand on anything: it is the ground.
-		for (Map.Entry<BlockPos, BlockState> log : logs.entrySet()) {
-			for (Direction side : Direction.values()) {
-				BlockPos next = log.getKey().relative(side);
-				if (side == Direction.DOWN && log.getKey().getY() == cut.getY()) continue;
-				if (next.equals(cut) || logs.containsKey(next)) continue;
-				if (!level.hasChunkAt(next)) return refused(Refusal.UNSEEN);
-				if (!natural(level.getBlockState(next))) return refused(Refusal.NOT_A_TREE);
-			}
-		}
 
 		// The leaves within reach of its logs, kin to them.
 		Map<BlockPos, Integer> near = new HashMap<>();
@@ -131,8 +128,7 @@ public final class Tree {
 				queue.add(next);
 			}
 		}
-		int mostLeaves = mostLogs * 32;
-		Refusal unseen = spread(level, queue, near, leafStates, LEAF_REACH * 2, mostLeaves * 2);
+		Refusal unseen = spread(level, queue, near, leafStates, LEAF_REACH * 2);
 		if (unseen != null) return refused(unseen);
 
 		// How far each of them is from kin wood that is not falling, counted out through kin leaves
@@ -174,7 +170,6 @@ public final class Tree {
 			natural++;
 		}
 		if (natural < LEAST_CROWN) return refused(Refusal.NOT_A_TREE);
-		if (leaves.size() > mostLeaves) return refused(Refusal.TOO_BIG);
 
 		int top = cut.getY();
 		for (BlockPos pos : logs.keySet()) top = Math.max(top, pos.getY());
@@ -188,7 +183,7 @@ public final class Tree {
 	 * @return why it stopped short, or null
 	 */
 	private static Refusal spread(ServerLevel level, ArrayDeque<BlockPos> queue, Map<BlockPos, Integer> steps,
-			Map<BlockPos, BlockState> states, int reach, int most) {
+			Map<BlockPos, BlockState> states, int reach) {
 		while (!queue.isEmpty()) {
 			BlockPos at = queue.poll();
 			int distance = steps.get(at);
@@ -207,7 +202,6 @@ public final class Tree {
 				if (!(state.getBlock() instanceof LeavesBlock) || !LeafKinship.keeps(state, leaf)) continue;
 				steps.put(next, distance + 1);
 				states.put(next, state);
-				if (steps.size() > most) return Refusal.TOO_BIG;
 				queue.add(next);
 			}
 		}

@@ -8,7 +8,7 @@ Cut through a tree's trunk with an axe and the whole tree comes down: it drops o
 
 Cut it higher up and only what is above the cut falls; the rest stays as a stump.
 
-**Sneak to take one log.** Or turn it off for yourself on Better Trees' page of the mod menu (`/pandorical settings better-trees-justfatlard felling false` without Pandorical). Operators can turn it off for everyone, and set the largest tree that falls whole, 256 logs unless they say otherwise; a bigger one is chopped a log at a time, and says so.
+**Sneak to take one log.** Or turn it off for yourself on Better Trees' page of the mod menu (`/pandorical settings better-trees-justfatlard felling false` without Pandorical). Operators can turn it off for everyone. Any tree falls whole, however big or ancient.
 
 **A fallen trunk is just wood.** Chop it a log at a time, or a crack at a time with [Powerstrike](https://github.com/fatlard1993/powerstrike)'s enchantment. So is a branch: cutting a log that lies on its side never brings anything down.
 

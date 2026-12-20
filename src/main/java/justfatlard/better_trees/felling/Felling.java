@@ -130,7 +130,6 @@ public final class Felling {
 	private static final int DROP = 4;
 
 	private static SettingsApi.Setting<Boolean> allowed;
-	private static SettingsApi.Setting<Integer> largest;
 	private static SettingsApi.Setting<Boolean> wanted;
 
 	/** Trees falling now, landed in order. */
@@ -193,10 +192,6 @@ public final class Felling {
 		allowed = PandoricalApi.settings().serverGroup(Main.MOD_ID, "Better Trees")
 			.toggle("fellingAllowed", "Trees fall whole", true)
 			.describe("Chopping a tree's trunk with an axe brings the whole tree down. Each player can still turn it off for themselves");
-		largest = PandoricalApi.settings().serverGroup(Main.MOD_ID, "Better Trees")
-			.number("fellingLargest", "Largest tree felled whole", 16, 1024, 16, 256)
-			.describe("In logs. A bigger tree is chopped a log at a time")
-			.enabledWhen(allowed, true);
 		wanted = PandoricalApi.settings().group(Main.MOD_ID, "Better Trees")
 			.toggle("felling", "Fell whole trees", true)
 			.describe("Chop a trunk with an axe and the tree comes down. Sneak to take just the one log")
@@ -250,14 +245,8 @@ public final class Felling {
 		ItemStack tool = player.getMainHandItem();
 		if (!fells(player, cutState, tool)) return;
 
-		Tree.Found found = Tree.find(level, cut, cutState, largest.get(player));
-		if (found.tree() == null) {
-			if (found.refusal() == Tree.Refusal.TOO_BIG) {
-				player.sendOverlayMessage(Component.literal("Too big to fell whole: it comes down a log at a time"));
-			}
-			return;
-		}
-		Tree tree = found.tree();
+		Tree tree = Tree.find(level, cut, cutState).tree();
+		if (tree == null) return;
 
 		// A trunk of more than one log stands until the last of them at this height is cut, and says nothing.
 		if (!uncut(tree, cut).isEmpty()) return;

@@ -44,7 +44,7 @@ public final class FallingTreesAreDrawnWhole implements FabricClientGameTest {
 				session.onServer(server -> {
 					ServerLevel level = server.overworld();
 					BlockState cutState = level.getBlockState(foot);
-					Tree.Found found = Tree.find(level, foot, cutState, 256);
+					Tree.Found found = Tree.find(level, foot, cutState);
 					check(found.tree() != null, "no tree grew at " + foot + ": " + found.refusal());
 					Map<BlockPos, BlockState> tree = new HashMap<>(found.tree().logs);
 					tree.putAll(found.tree().leaves);
