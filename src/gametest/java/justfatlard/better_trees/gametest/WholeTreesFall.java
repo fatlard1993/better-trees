@@ -38,7 +38,10 @@ import net.minecraft.world.phys.AABB;
  * last of them is cut. With the player's own setting off, or sneaking, the same swing takes one log
  * and the rest stands; a place it would land that somebody's work rights guard keeps the whole tree
  * standing. The guard is a stand-in, set by the test. However big a tree is, it falls whole: a giant
- * of more logs than any limit the mod ever set comes down from one cut like the birch.
+ * of more logs than any limit the mod ever set comes down from one cut like the birch. Its branches lie
+ * as they grew: one reaching out sideways lies sideways, one reaching back toward the player stands up
+ * off the trunk and is no tree to fell again, and only the one on the underside, driven into the
+ * ground, breaks off.
  */
 public final class WholeTreesFall implements FabricClientGameTest {
 	/** The one place the stand-in guard refuses, while set. */
@@ -72,6 +75,7 @@ public final class WholeTreesFall implements FabricClientGameTest {
 			BlockPos thicket = home.get().offset(10, 0, -72);
 			BlockPos neighbour = thicket.south(4);
 			BlockPos giant = home.get().offset(10, 0, -100);
+			BlockPos limbed = home.get().offset(10, 0, -120);
 			for (BlockPos at : new BlockPos[] {felled, kept, sneaked, worn, blocked, guarded, crowned, dipped, thicket, neighbour}) {
 				console(session, "place feature minecraft:birch %d %d %d".formatted(at.getX(), at.getY(), at.getZ()));
 			}
@@ -379,10 +383,70 @@ public final class WholeTreesFall implements FabricClientGameTest {
 			session.onServer(server -> {
 				ServerLevel level = server.overworld();
 				check(Felling.falling() == 0, "the giant at " + giant + " never landed");
-				for (BlockPos pos : BlockPos.betweenClosed(giant.offset(-4, 1, -4), giant.offset(4, 18, 4))) {
+				// Lying, its mass reaches four up from the trunk's row, back into where it stood: above that, nothing is left.
+				for (BlockPos pos : BlockPos.betweenClosed(giant.offset(-4, 5, -4), giant.offset(4, 18, 4))) {
 					check(!level.getBlockState(pos).is(BlockTags.LOGS) && !(level.getBlockState(pos).getBlock() instanceof LeavesBlock),
 						"the giant at " + giant + " of " + giantLogs.get() + " logs still stands at " + pos.immutable());
 				}
+				// The half of its mass that came down on top lies as wood; the underside, driven into the ground, broke.
+				int lying = 0;
+				for (BlockPos pos : BlockPos.betweenClosed(giant.offset(1, 0, -4), giant.offset(18, 4, 4))) {
+					if (level.getBlockState(pos).is(Blocks.BIRCH_LOG)) lying++;
+				}
+				check(lying > giantLogs.get() / 3, "only " + lying + " of the giant's " + giantLogs.get() + " logs lie where it fell");
+			});
+
+			// Branches: one north, square to the fall; one west, back toward the player; one east, on the underside.
+			session.onServer(server -> {
+				ServerLevel level = server.overworld();
+				for (BlockPos pos : BlockPos.betweenClosed(limbed.offset(-3, 0, -3), limbed.offset(12, 12, 3))) {
+					level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+				}
+				for (BlockPos pos : BlockPos.betweenClosed(limbed.offset(-3, -2, -3), limbed.offset(12, -1, 3))) {
+					level.setBlock(pos, Blocks.DIRT.defaultBlockState(), Block.UPDATE_CLIENTS);
+				}
+				BlockState log = Blocks.BIRCH_LOG.defaultBlockState();
+				for (int y = 0; y <= 8; y++) level.setBlock(limbed.above(y), log, Block.UPDATE_CLIENTS);
+				BlockState northward = log.setValue(BlockStateProperties.AXIS, Direction.Axis.Z);
+				BlockState eastward = log.setValue(BlockStateProperties.AXIS, Direction.Axis.X);
+				level.setBlock(limbed.offset(0, 6, -1), northward, Block.UPDATE_CLIENTS);
+				level.setBlock(limbed.offset(0, 6, -2), northward, Block.UPDATE_CLIENTS);
+				level.setBlock(limbed.offset(-1, 5, 0), eastward, Block.UPDATE_CLIENTS);
+				level.setBlock(limbed.offset(-2, 5, 0), eastward, Block.UPDATE_CLIENTS);
+				level.setBlock(limbed.offset(1, 7, 0), eastward, Block.UPDATE_CLIENTS);
+				level.setBlock(limbed.offset(2, 7, 0), eastward, Block.UPDATE_CLIENTS);
+				BlockState leaf = Blocks.BIRCH_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1);
+				for (BlockPos pos : BlockPos.betweenClosed(limbed.offset(-1, 9, -1), limbed.offset(1, 9, 1))) {
+					level.setBlock(pos, leaf, Block.UPDATE_CLIENTS);
+				}
+				Felling.snapsByChance = false;
+				try {
+					fell(session, limbed);
+				} finally {
+					Felling.snapsByChance = true;
+				}
+			});
+			session.waitTicks(60);
+			session.onServer(server -> {
+				ServerLevel level = server.overworld();
+				check(Felling.falling() == 0, "the limbed birch at " + limbed + " never landed");
+				for (BlockPos lies : new BlockPos[] {limbed.offset(6, 0, -1), limbed.offset(6, 0, -2)}) {
+					var state = level.getBlockState(lies);
+					check(state.is(Blocks.BIRCH_LOG) && state.getValue(BlockStateProperties.AXIS) == Direction.Axis.Z,
+						"the branch square to the fall does not lie as it grew: " + lies + " holds " + state);
+				}
+				for (BlockPos stands : new BlockPos[] {limbed.offset(5, 1, 0), limbed.offset(5, 2, 0)}) {
+					var state = level.getBlockState(stands);
+					check(state.is(Blocks.BIRCH_LOG) && state.getValue(BlockStateProperties.AXIS) == Direction.Axis.Y,
+						"the branch that reached back does not stand up off the trunk: " + stands + " holds " + state);
+				}
+				int dropped = items(level, new AABB(limbed).inflate(16, 12, 7), Items.BIRCH_LOG);
+				check(dropped == 3, "the cut log and the underside branch's two should drop, and " + dropped + " did");
+				// The branch standing up is a limb of a fallen tree: chopping it takes one log.
+				session.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_AXE));
+				check(session.player().gameMode.destroyBlock(limbed.offset(5, 1, 0)), "the standing branch would not break");
+				check(Felling.falling() == 0, "chopping the branch standing up off the fallen birch at " + limbed + " felled it");
+				check(level.getBlockState(limbed.offset(5, 2, 0)).is(Blocks.BIRCH_LOG), "chopping the standing branch took more than its log");
 			});
 
 			// A place it would land that somebody's rights guard: the tree stands, all but the cut log.

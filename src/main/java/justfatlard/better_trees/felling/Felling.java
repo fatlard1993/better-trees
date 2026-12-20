@@ -1,5 +1,6 @@
 package justfatlard.better_trees.felling;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -57,8 +58,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 /**
  * Cut through the trunk and the whole tree comes down: it drops onto the stump by the height of the
  * cut, tips over away from you, square to the world's grid, and lies on the ground, its trunk as logs
- * on their side, its crown as leaves on the side that did not strike the ground, its branches broken
- * off as loose logs.
+ * on their side, its crown as leaves on the side that did not strike the ground, its branches as
+ * they grew, but for those broken off by what they struck.
  *
  * <p><b>Through the trunk.</b> A tree standing on more than one log at the height of the cut (a dark
  * oak, a pale oak, a giant spruce or jungle tree) stands until every one of them is cut: while any log
@@ -77,6 +78,15 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * the row is taken (a stone, a fence, a hillside) <em>snaps</em> there: that log drops as a loose log,
  * the thing in its way is left as it was, and the pieces either side settle as any log does. A log
  * with nothing under it for {@value #DEEPEST} blocks drops as a loose log instead of lying.
+ *
+ * <p><b>The branches.</b> A branch keeps its shape: each of its logs lands where the turn carries
+ * it, lowered as a leaf is, turned with it, so a limb that grew out sideways lies sideways and one
+ * that grew out toward the player stands up off the trunk. A branch log breaks into a loose log where
+ * something stops it: its place is taken, as on the underside, driven into the ground the trunk lies
+ * on; or something not of the tree stands anywhere along the arc it swings through on the way down.
+ * And one in {@value #SNAPS} snaps from the fall alone. A broken one takes with it every log that hung
+ * off it, so nothing is left lying in the air: only a branch still joined to the trunk through logs
+ * that landed lies.
  *
  * <p><b>The crown.</b> Every leaf the turn carries to the trunk's lowest lying row or above lands with
  * the trunk, unless the ground's own shape is already there: a leaf whose place is taken, by the terrain,
@@ -123,6 +133,11 @@ public final class Felling {
 
 	/** The furthest a fallen log settles down looking for ground before it drops as a loose log instead. */
 	static final int DEEPEST = 24;
+
+	/** One branch log in this many snaps in the fall with nothing in its way. */
+	static final int SNAPS = 12;
+	/** For tests: off, a branch breaks only where it strikes something. */
+	public static volatile boolean snapsByChance = true;
 
 	/** Ticks between the drawing appearing and its drop: long enough for the display to have reached the client, so it glides. */
 	private static final int SHOWN = 2;
@@ -303,6 +318,7 @@ public final class Felling {
 		List<BlockPos> trunkLogs = new ArrayList<>(trunk);
 		trunkLogs.sort(Comparator.comparingInt((BlockPos log) -> turned.get(log).getY()).thenComparingInt(log -> along(log, cut, toward)));
 		TreeMap<Integer, Integer> sinks = new TreeMap<>();
+		Set<BlockPos> laidTrunk = new HashSet<>();
 		for (BlockPos log : trunkLogs) {
 			BlockPos at = turned.get(log);
 			BlockPos rest = landing.settle(at);
@@ -310,6 +326,7 @@ public final class Felling {
 				addDrop(drops, at, stacks.get(log));
 				continue;
 			}
+			laidTrunk.add(log);
 			BlockState state = tree.logs.get(log);
 			if (state.hasProperty(BlockStateProperties.AXIS)) state = state.setValue(BlockStateProperties.AXIS, lying);
 			landing.claim(rest);
@@ -317,6 +334,29 @@ public final class Felling {
 			int sink = at.getY() - rest.getY();
 			settled.put(log, sink);
 			if (at.getY() == row) sinks.merge(along(at, cut, toward), sink, Math::min);
+		}
+
+		// The branches, as they grew, but for what they strike: where they land, on the way down, or by chance.
+		List<BlockPos> branchLogs = new ArrayList<>();
+		for (BlockPos log : tree.logs.keySet()) if (!trunk.contains(log)) branchLogs.add(log);
+		branchLogs.sort(Comparator.comparingInt(log -> turned.get(log).getY()));
+		Map<BlockPos, BlockPos> resting = new HashMap<>();
+		for (BlockPos log : branchLogs) {
+			BlockPos rest = turned.get(log).below(nearest(sinks, along(turned.get(log), cut, toward)));
+			if (!landing.clear(rest) || struck(level, tree, cut, log, pivot, axis) || snapsByChance && level.getRandom().nextInt(SNAPS) == 0) continue;
+			landing.claim(rest);
+			resting.put(log, rest);
+		}
+		Set<BlockPos> joined = joined(laidTrunk, resting.keySet());
+		for (BlockPos log : branchLogs) {
+			BlockPos rest = resting.get(log);
+			if (rest == null || !joined.contains(log)) {
+				if (rest != null) landing.release(rest);
+				addDrop(drops, turned.get(log), stacks.get(log));
+				continue;
+			}
+			lays.add(new Lay(rest, turnedLog(tree.logs.get(log), lying), stacks.get(log)));
+			settled.put(log, turned.get(log).getY() - rest.getY());
 		}
 
 		// The crown: below the trunk's row it breaks, at or above it lands with the trunk, where the ground leaves room.
@@ -337,11 +377,6 @@ public final class Felling {
 			landing.claim(rest);
 			lays.add(new Lay(rest, turned(leaf.getValue(), axis), stacks.get(leaf.getKey())));
 			settled.put(leaf.getKey(), sink);
-		}
-
-		// Branches break off where they hit.
-		for (BlockPos log : tree.logs.keySet()) {
-			if (!trunk.contains(log)) addDrop(drops, turned.get(log), stacks.get(log));
 		}
 
 		// And every place something settles into is asked as well, before anything changes.
@@ -404,6 +439,49 @@ public final class Felling {
 		Vec3 from = point.subtract(pivot);
 		// Rodrigues' rotation at 90 degrees: the cosine term is nought and the sine is one.
 		return pivot.add(axis.cross(from)).add(axis.scale(axis.dot(from)));
+	}
+
+	/**
+	 * Whether a branch log strikes something on its way down: a block not of the tree, nor open, in a
+	 * place it passes through between dropping onto the stump and lying. Looked at often enough along
+	 * its arc that nothing a block wide is stepped over.
+	 */
+	private static boolean struck(ServerLevel level, Tree tree, BlockPos cut, BlockPos log, Vec3 pivot, Vec3 axis) {
+		Vec3 from = Vec3.atCenterOf(log).subtract(0, 1, 0).subtract(pivot);
+		int steps = Math.max(2, (int) Math.ceil(from.length() * Math.PI / 2));
+		for (int step = 1; step < steps; step++) {
+			double angle = Math.PI / 2 * step / steps;
+			double cos = Math.cos(angle);
+			double sin = Math.sin(angle);
+			Vec3 turning = from.scale(cos).add(axis.cross(from).scale(sin)).add(axis.scale(axis.dot(from) * (1 - cos)));
+			BlockPos at = BlockPos.containing(pivot.add(turning));
+			if (at.equals(cut) || tree.has(at)) continue;
+			if (!level.hasChunkAt(at) || !open(level, at)) return true;
+		}
+		return false;
+	}
+
+	/** The branch logs still joined to a landed trunk log through landed logs, as they grew: anything else hangs off a broken one. */
+	private static Set<BlockPos> joined(Set<BlockPos> trunk, Set<BlockPos> branches) {
+		Set<BlockPos> joined = new HashSet<>();
+		ArrayDeque<BlockPos> queue = new ArrayDeque<>(trunk);
+		while (!queue.isEmpty()) {
+			BlockPos at = queue.poll();
+			for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
+				BlockPos next = at.offset(dx, dy, dz);
+				if (branches.contains(next) && joined.add(next)) queue.add(next);
+			}
+		}
+		return joined;
+	}
+
+	/** A log as it lies once the quarter turn has carried it: upright lies along the fall, along the fall stands up. */
+	static BlockState turnedLog(BlockState state, Direction.Axis lying) {
+		if (!state.hasProperty(BlockStateProperties.AXIS)) return state;
+		Direction.Axis grew = state.getValue(BlockStateProperties.AXIS);
+		if (grew == Direction.Axis.Y) return state.setValue(BlockStateProperties.AXIS, lying);
+		if (grew == lying) return state.setValue(BlockStateProperties.AXIS, Direction.Axis.Y);
+		return state;
 	}
 
 	/**
@@ -539,6 +617,10 @@ public final class Felling {
 
 		void claim(BlockPos at) {
 			taken.add(at);
+		}
+
+		void release(BlockPos at) {
+			taken.remove(at);
 		}
 
 		/** Straight down from {@code at} to whatever holds it up; null if {@code at} is taken, or nothing does within reach. */

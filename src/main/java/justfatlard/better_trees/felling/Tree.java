@@ -14,6 +14,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CocoaBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 /**
  * The tree a cut log belongs to: every log of its species standing on or above the cut and joined to
@@ -30,6 +31,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * <li>it wears a crown of natural leaves, which no player can place: a leaf put down by hand is
  * persistent, so a bare log pillar, or a tree somebody has hedged with leaves of their own, is
  * not felled;</li>
+ * <li>it stands on anything but a log on its side, which makes it a limb standing up off a tree
+ * already fallen;</li>
  * <li>every block of it has been seen. A tree reaching into a chunk that is not loaded is not
  * known to be a tree, and nothing on the tick thread loads one to find out.</li>
  * </ul>
@@ -86,6 +89,12 @@ public final class Tree {
 	public static Found find(ServerLevel level, BlockPos cut, BlockState cutState) {
 		String species = LeafKinship.speciesOf(cutState);
 		if (species == null) return refused(Refusal.NOT_A_TREE);
+		// Standing on a log on its side, it is a limb of a tree already fallen, standing up off its trunk.
+		BlockState under = level.getBlockState(cut.below());
+		if (under.is(BlockTags.LOGS) && under.hasProperty(BlockStateProperties.AXIS)
+				&& under.getValue(BlockStateProperties.AXIS) != Direction.Axis.Y) {
+			return refused(Refusal.NOT_A_TREE);
+		}
 
 		// The logs: joined by any of the 26 neighbours, since a fancy oak's or an acacia's branches
 		// step out diagonally, and never below the cut, so what is under it stays as a stump. Each
