@@ -17,7 +17,7 @@ Cut it higher up and only what is above the cut falls; the rest stays as a stump
 **Only trees.** It has to look like nothing else before it falls, because a felled log cabin cannot be put back:
 
 - a crown of natural leaves, which nobody can place, so a pillar of logs is chopped like any log, and so is a tree somebody has hedged with leaves of their own;
-- nothing built against its logs: a plank, a fence, a torch, a sign or a stone, a treehouse floor or a cabin wall leaves the tree to be chopped by hand. So does a beehive somebody hung there, or a creaking heart, which would be left hanging in the air;
+- nothing built against its logs: a plank, a fence, a torch, a sign or a stone, a treehouse floor or a cabin wall leaves the tree to be chopped by hand. So does a beehive somebody hung there, or a creaking heart, which would be left hanging in the air. The ground and what grows on it are no build: a tree on a hillside, in sand or snow, or with flowers, saplings or mushrooms at its foot falls like any other;
 - only the logs of its own species, joined to the one you cut and no lower than it, and only its own share of the leaves. Where its crown runs into a neighbour's of the same kind, as it does all through a dense forest, each leaf goes with whichever trunk is nearer, so the crowns part along the seam between them and the neighbour keeps a whole crown of its own.
 
 **Never into anybody's glue.** A tree any of whose blocks, or any place it would land, is glued against you with [Kragle](https://github.com/fatlard1993/kragle), or held by anything else that answers Pandorical's work rights, does not fall; you are told why. Nor does one reaching into land that is not loaded.

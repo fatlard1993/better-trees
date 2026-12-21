@@ -25,7 +25,8 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
  * merely chopped the way it always was. So it is a tree only when it looks like nothing else:
  *
  * <ul>
- * <li>its logs touch nothing but air, leaves, other logs, plants, soil, cocoa and mangrove roots, so
+ * <li>its logs touch nothing but air, leaves, other logs, plants and mushrooms, natural ground
+ * (soil, grass, moss, mud, sand, gravel, clay, snow), cocoa and mangrove roots, so
  * a log built into planks, glass or stone (a treehouse floor, a cabin wall) stops it, and so does
  * a creaking heart or a beehive somebody hung there. A bee nest, which grows on trees, falls with
  * it;</li>
@@ -225,13 +226,31 @@ public final class Tree {
 		return null;
 	}
 
-	/** Whether a tree could have grown against this, rather than somebody built it there. */
+	/**
+	 * Whether a tree could have grown against this, rather than somebody built it there: the ground it
+	 * grows in, whatever grows beside it, and what grows on it. Stone stays out, since a stone against a
+	 * log is as often a wall as a cliff, and a wall cannot be put back.
+	 *
+	 * <p>The ground is named by vanilla's {@code substrate_overworld} (dirt, grass, podzol, mycelium,
+	 * moss, mud) rather than {@code dirt}, which 26.x narrowed to plain, coarse and rooted dirt, so a
+	 * trunk with a grassy bank against it was taken for a build.
+	 */
 	private static boolean natural(BlockState state) {
 		return state.isAir()
 			|| state.canBeReplaced()
 			|| state.getBlock() instanceof LeavesBlock
 			|| state.is(BlockTags.LOGS)
-			|| state.is(BlockTags.DIRT)
+			|| state.is(BlockTags.SUBSTRATE_OVERWORLD)
+			|| state.is(BlockTags.SAND)
+			|| state.is(Blocks.GRAVEL)
+			|| state.is(Blocks.CLAY)
+			|| state.is(Blocks.SNOW_BLOCK)
+			|| state.is(Blocks.POWDER_SNOW)
+			|| state.is(BlockTags.REPLACEABLE_BY_TREES)
+			|| state.is(BlockTags.SAPLINGS)
+			|| state.is(Blocks.BROWN_MUSHROOM)
+			|| state.is(Blocks.RED_MUSHROOM)
+			|| state.is(Blocks.SWEET_BERRY_BUSH)
 			|| state.getBlock() instanceof CocoaBlock
 			|| state.is(Blocks.MANGROVE_ROOTS)
 			|| state.is(Blocks.MUDDY_MANGROVE_ROOTS)
