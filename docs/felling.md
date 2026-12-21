@@ -8,6 +8,8 @@ Cut through a tree's trunk with an axe and the whole tree comes down: it drops o
 
 Cut it higher up and only what is above the cut falls; the rest stays as a stump.
 
+**Mind the bees.** A bee nest falls with its tree. Felling it shakes the bees out as breaking the nest would: they come for you unless the nest is smoked with a campfire under it, and the bees flying round it join in. The nest comes down with the wood it hangs on and lies where it lands, empty until its bees find it again. It is crushed where the tree comes down on it: driven into the ground, landing where something already is, or on a branch that breaks away.
+
 **Sneak to take one log.** Or turn it off for yourself on Better Trees' page of the mod menu (`/pandorical settings better-trees-justfatlard felling false` without Pandorical). Operators can turn it off for everyone. Any tree falls whole, however big or ancient.
 
 **A fallen trunk is just wood.** Chop it a log at a time, or a crack at a time with [Powerstrike](https://github.com/fatlard1993/powerstrike)'s enchantment. So is a branch: cutting a log that lies on its side never brings anything down.
@@ -15,7 +17,7 @@ Cut it higher up and only what is above the cut falls; the rest stays as a stump
 **Only trees.** It has to look like nothing else before it falls, because a felled log cabin cannot be put back:
 
 - a crown of natural leaves, which nobody can place, so a pillar of logs is chopped like any log, and so is a tree somebody has hedged with leaves of their own;
-- nothing built against its logs: a plank, a fence, a torch, a sign or a stone, a treehouse floor or a cabin wall leaves the tree to be chopped by hand. So does a bee nest, or a creaking heart, which would be left hanging in the air;
+- nothing built against its logs: a plank, a fence, a torch, a sign or a stone, a treehouse floor or a cabin wall leaves the tree to be chopped by hand. So does a beehive somebody hung there, or a creaking heart, which would be left hanging in the air;
 - only the logs of its own species, joined to the one you cut and no lower than it, and only its own share of the leaves. Where its crown runs into a neighbour's of the same kind, as it does all through a dense forest, each leaf goes with whichever trunk is nearer, so the crowns part along the seam between them and the neighbour keeps a whole crown of its own.
 
 **Never into anybody's glue.** A tree any of whose blocks, or any place it would land, is glued against you with [Kragle](https://github.com/fatlard1993/kragle), or held by anything else that answers Pandorical's work rights, does not fall; you are told why. Nor does one reaching into land that is not loaded.

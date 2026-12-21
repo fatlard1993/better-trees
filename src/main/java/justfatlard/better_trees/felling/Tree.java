@@ -27,7 +27,8 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
  * <ul>
  * <li>its logs touch nothing but air, leaves, other logs, plants, soil, cocoa and mangrove roots, so
  * a log built into planks, glass or stone (a treehouse floor, a cabin wall) stops it, and so does
- * a bee nest or a creaking heart, which would be left hanging in the air;</li>
+ * a creaking heart or a beehive somebody hung there. A bee nest, which grows on trees, falls with
+ * it;</li>
  * <li>it wears a crown of natural leaves, which no player can place: a leaf put down by hand is
  * persistent, so a bare log pillar, or a tree somebody has hedged with leaves of their own, is
  * not felled;</li>
@@ -61,18 +62,21 @@ public final class Tree {
 	public final Map<BlockPos, BlockState> logs;
 	/** Every leaf that falls with it. */
 	public final Map<BlockPos, BlockState> leaves;
+	/** The bee nests hanging off its logs, which fall with it. */
+	public final Map<BlockPos, BlockState> nests;
 	/** The highest block of it above the cut. */
 	public final int height;
 
-	private Tree(Map<BlockPos, BlockState> logs, Map<BlockPos, BlockState> leaves, int height) {
+	private Tree(Map<BlockPos, BlockState> logs, Map<BlockPos, BlockState> leaves, Map<BlockPos, BlockState> nests, int height) {
 		this.logs = logs;
 		this.leaves = leaves;
+		this.nests = nests;
 		this.height = height;
 	}
 
 	/** Whether a position is part of this tree (the cut log is not). */
 	public boolean has(BlockPos pos) {
-		return logs.containsKey(pos) || leaves.containsKey(pos);
+		return logs.containsKey(pos) || leaves.containsKey(pos) || nests.containsKey(pos);
 	}
 
 	/** Either a tree, or the reason there is none. */
@@ -100,6 +104,7 @@ public final class Tree {
 		// step out diagonally, and never below the cut, so what is under it stays as a stump. Each
 		// touches nothing built against it; the cut's own level may stand on anything: it is the ground.
 		Map<BlockPos, BlockState> logs = new LinkedHashMap<>();
+		Map<BlockPos, BlockState> nests = new LinkedHashMap<>();
 		ArrayDeque<BlockPos> queue = new ArrayDeque<>();
 		queue.add(cut);
 		while (!queue.isEmpty()) {
@@ -115,7 +120,9 @@ public final class Tree {
 					BlockPos against = next.relative(side);
 					if (against.equals(cut)) continue;
 					if (!level.hasChunkAt(against)) return refused(Refusal.UNSEEN);
-					if (!natural(level.getBlockState(against))) return refused(Refusal.NOT_A_TREE);
+					BlockState there = level.getBlockState(against);
+					if (there.is(Blocks.BEE_NEST)) nests.put(against.immutable(), there);
+					else if (!natural(there)) return refused(Refusal.NOT_A_TREE);
 				}
 				logs.put(next, state);
 				queue.add(next);
@@ -183,7 +190,8 @@ public final class Tree {
 		int top = cut.getY();
 		for (BlockPos pos : logs.keySet()) top = Math.max(top, pos.getY());
 		for (BlockPos pos : leaves.keySet()) top = Math.max(top, pos.getY());
-		return new Found(new Tree(logs, leaves, top - cut.getY() + 1), null);
+		for (BlockPos pos : nests.keySet()) top = Math.max(top, pos.getY());
+		return new Found(new Tree(logs, leaves, nests, top - cut.getY() + 1), null);
 	}
 
 	/**

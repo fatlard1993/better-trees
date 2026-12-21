@@ -45,8 +45,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.BeehiveBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.entity.BeehiveBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Half;
@@ -103,6 +105,12 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * wood does, and decays as any leaf does once the wood is chopped away; one beyond it breaks into what
  * decay would have given, then and there. It is never made persistent: that is a placed leaf, which
  * would stop a neighbouring tree being felled.
+ *
+ * <p><b>A bee nest.</b> Felling disturbs one as breaking it would: its bees pour out at the cut and
+ * go for the player unless it is smoked, and the bees round it are angered. The nest falls with the
+ * wood it hangs on, as it hung, lowered as a leaf is, and is set down empty where it lands. It is
+ * crushed, giving what breaking it gives, where it is driven below the trunk's row, where its place
+ * is taken, or where the wood it hung on broke away.
  *
  * <p>Blocks are set down only in open places: air, or plants and snow a block would push aside, never
  * water. Every block of the tree, every place it turns to and every place a log or leaf settles into
@@ -285,6 +293,7 @@ public final class Felling {
 		// Every check before any change: every block and every place one turns to.
 		List<Map.Entry<BlockPos, BlockState>> blocks = new ArrayList<>(tree.logs.entrySet());
 		blocks.addAll(tree.leaves.entrySet());
+		blocks.addAll(tree.nests.entrySet());
 		Map<BlockPos, BlockPos> turned = new HashMap<>();
 		for (Map.Entry<BlockPos, BlockState> block : blocks) {
 			BlockPos landing = turned(block.getKey(), pivot, axis);
@@ -360,6 +369,22 @@ public final class Felling {
 			settled.put(log, turned.get(log).getY() - rest.getY());
 		}
 
+		// The bee nests, with the wood they hang off: crushed where they cannot land, or where that wood broke away.
+		Set<BlockPos> landedWood = new HashSet<>(laidTrunk);
+		for (BlockPos log : branchLogs) if (resting.containsKey(log) && joined.contains(log)) landedWood.add(log);
+		for (Map.Entry<BlockPos, BlockState> nest : tree.nests.entrySet()) {
+			BlockPos at = turned.get(nest.getKey());
+			int sink = nearest(sinks, along(at, cut, toward));
+			BlockPos rest = at.below(sink);
+			if (at.getY() < row || !hangsOn(nest.getKey(), landedWood) || !landing.clear(rest)) {
+				addDrop(drops, at, stacks.get(nest.getKey()));
+				continue;
+			}
+			landing.claim(rest);
+			lays.add(new Lay(rest, nest.getValue(), stacks.get(nest.getKey())));
+			settled.put(nest.getKey(), sink);
+		}
+
 		// The crown: below the trunk's row it breaks, at or above it lands with the trunk, where the ground leaves room.
 		List<Map.Entry<BlockPos, BlockState>> leaves = new ArrayList<>(tree.leaves.entrySet());
 		leaves.sort(Comparator.comparingInt(leaf -> turned.get(leaf.getKey()).getY()));
@@ -391,6 +416,7 @@ public final class Felling {
 		// The drawing, before the blocks go, so it is lit as the tree was.
 		List<Display.BlockDisplay> displays = watched(level, pivot) ? draw(level, tree, blocks, cut) : List.of();
 
+		for (Map.Entry<BlockPos, BlockState> nest : tree.nests.entrySet()) disturb(level, player, nest.getKey(), nest.getValue());
 		for (Map.Entry<BlockPos, BlockState> block : blocks) {
 			level.setBlock(block.getKey(), block.getValue().getFluidState().createLegacyBlock(), Block.UPDATE_ALL);
 		}
@@ -420,6 +446,24 @@ public final class Felling {
 			return;
 		}
 		FALLING.add(fall);
+	}
+
+	/**
+	 * A nest shaken out of its tree, as breaking it would: every bee in it comes out, and goes for the
+	 * player unless the nest is smoked, and the bees round it are angered too. It falls empty, and its
+	 * bees find it again where it lies.
+	 */
+	private static void disturb(ServerLevel level, ServerPlayer player, BlockPos at, BlockState state) {
+		if (level.getBlockEntity(at) instanceof BeehiveBlockEntity hive) {
+			hive.emptyAllLivingFromHive(player, state, BeehiveBlockEntity.BeeReleaseStatus.EMERGENCY);
+		}
+		if (state.getBlock() instanceof BeehiveBlock nest) nest.angerNearbyBees(level, at);
+	}
+
+	/** Whether a nest hangs on any of this wood, against one of its faces. */
+	private static boolean hangsOn(BlockPos nest, Set<BlockPos> wood) {
+		for (Direction side : Direction.values()) if (wood.contains(nest.relative(side))) return true;
+		return false;
 	}
 
 	private static void refused(ServerPlayer player) {
@@ -741,7 +785,9 @@ public final class Felling {
 	/** The block of the tree at a place, or null if the tree has none there. */
 	private static BlockState state(Tree tree, BlockPos pos) {
 		BlockState log = tree.logs.get(pos);
-		return log != null ? log : tree.leaves.get(pos);
+		if (log != null) return log;
+		BlockState leaf = tree.leaves.get(pos);
+		return leaf != null ? leaf : tree.nests.get(pos);
 	}
 
 	/** Ticks a block takes to settle this far, about as long as falling it would take; nought for none. */
