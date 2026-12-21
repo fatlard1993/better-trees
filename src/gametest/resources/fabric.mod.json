@@ -14,6 +14,7 @@
 			"justfatlard.better_trees.gametest.WholeTreesFall",
 			"justfatlard.better_trees.gametest.BeesComeWithTheTree",
 			"justfatlard.better_trees.gametest.GroundIsNoBuild",
+			"justfatlard.better_trees.gametest.FallingTreesBruiseTheirNeighbours",
 			"justfatlard.better_trees.gametest.SeedsWaitToBeLeft",
 			"justfatlard.better_trees.gametest.FallingTreesAreDrawnWhole",
 			"justfatlard.better_trees.gametest.FallenLeafStairsTurnWithTheTree",

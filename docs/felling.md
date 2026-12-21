@@ -8,6 +8,8 @@ Cut through a tree's trunk with an axe and the whole tree comes down: it drops o
 
 Cut it higher up and only what is above the cut falls; the rest stays as a stump.
 
+**It does not fall cleanly through a forest.** Coming down through another tree's crown, it breaks some of it: about one leaf in three that it sweeps through, and one in two where it comes to rest on them, each dropping what decay would have dropped. Only natural leaves: a hedge somebody planted is left alone, and so is every log, which holds its own tree up.
+
 **Mind the bees.** A bee nest falls with its tree. Felling it shakes the bees out as breaking the nest would: they come for you unless the nest is smoked with a campfire under it, and the bees flying round it join in. The nest comes down with the wood it hangs on and lies where it lands, empty until its bees find it again. It is crushed where the tree comes down on it: driven into the ground, landing where something already is, or on a branch that breaks away.
 
 **Sneak to take one log.** Or turn it off for yourself on Better Trees' page of the mod menu (`/pandorical settings better-trees-justfatlard felling false` without Pandorical). Operators can turn it off for everyone. Any tree falls whole, however big or ancient.

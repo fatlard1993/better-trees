@@ -106,6 +106,12 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * decay would have given, then and there. It is never made persistent: that is a placed leaf, which
  * would stop a neighbouring tree being felled.
  *
+ * <p><b>Its neighbours.</b> A tree coming down through another's crown breaks some of it: one leaf in
+ * {@value #SWEPT_BREAKS} that it sweeps through, one in {@value #LANDED_ON_BREAKS} where something of it
+ * comes to rest, each breaking as decay would break it when the tree lands. Only natural leaves, and
+ * only where the player's work rights reach: a hedge somebody planted is left alone, and so is every
+ * log, which holds its own tree up.
+ *
  * <p><b>A bee nest.</b> Felling disturbs one as breaking it would: its bees pour out at the cut and
  * go for the player unless it is smoked, and the bees round it are angered. The nest falls with the
  * wood it hangs on, as it hung, lowered as a leaf is, and is set down empty where it lands. It is
@@ -148,6 +154,11 @@ public final class Felling {
 	/** For tests: off, a branch breaks only where it strikes something. */
 	public static volatile boolean snapsByChance = true;
 
+	/** One leaf of a neighbouring tree in this many breaks as the fall sweeps through it. */
+	static final int SWEPT_BREAKS = 3;
+	/** And one in this many where something of the fallen tree comes to rest on it. */
+	static final int LANDED_ON_BREAKS = 2;
+
 	/** Ticks between the drawing appearing and its drop: long enough for the display to have reached the client, so it glides. */
 	private static final int SHOWN = 2;
 	/** Ticks the drop onto the stump takes: about what a block takes to fall one block. */
@@ -186,13 +197,14 @@ public final class Felling {
 		final long landsAt;
 		final List<Lay> lays;
 		final List<Drop> drops;
+		final List<BlockPos> bruised;
 		final Vec3 middle;
 		final Vec3 spread;
 		final BlockState sound;
 		Stage stage = Stage.SHOWN;
 
 		Fall(ServerLevel level, List<Piece> drawing, Vector3f axis, int turnTicks, long now, List<Lay> lays,
-				List<Drop> drops, Vec3 middle, Vec3 spread, BlockState sound) {
+				List<Drop> drops, List<BlockPos> bruised, Vec3 middle, Vec3 spread, BlockState sound) {
 			this.level = level;
 			this.drawing = drawing;
 			this.axis = axis;
@@ -206,6 +218,7 @@ public final class Felling {
 			this.landsAt = drawing.isEmpty() ? now : settlesAt + settleTicks;
 			this.lays = lays;
 			this.drops = drops;
+			this.bruised = bruised;
 			this.middle = middle;
 			this.spread = spread;
 			this.sound = sound;
@@ -413,6 +426,9 @@ public final class Felling {
 			}
 		}
 
+		// The neighbours it sweeps through and comes down on, what of them breaks rolled now.
+		List<BlockPos> bruised = bruised(level, player, tree, blocks, turned, lays, drops, pivot, axis);
+
 		// The drawing, before the blocks go, so it is lit as the tree was.
 		List<Display.BlockDisplay> displays = watched(level, pivot) ? draw(level, tree, blocks, cut) : List.of();
 
@@ -440,7 +456,7 @@ public final class Felling {
 		// A quarter turn takes longer the taller the tree, as one falling does.
 		int ticks = Math.clamp(Math.round(8 * Math.sqrt(tree.height)), 14, 40);
 		Fall fall = new Fall(level, drawing, new Vector3f((float) axis.x, (float) axis.y, (float) axis.z), ticks,
-			level.getServer().getTickCount(), lays, drops, middle, spread, cutState);
+			level.getServer().getTickCount(), lays, drops, bruised, middle, spread, cutState);
 		if (drawing.isEmpty()) {
 			land(fall);
 			return;
@@ -492,18 +508,63 @@ public final class Felling {
 	 * its arc that nothing a block wide is stepped over.
 	 */
 	private static boolean struck(ServerLevel level, Tree tree, BlockPos cut, BlockPos log, Vec3 pivot, Vec3 axis) {
-		Vec3 from = Vec3.atCenterOf(log).subtract(0, 1, 0).subtract(pivot);
+		for (BlockPos at : arc(log, pivot, axis)) {
+			if (at.equals(cut) || tree.has(at)) continue;
+			if (!level.hasChunkAt(at) || !open(level, at)) return true;
+		}
+		return false;
+	}
+
+	/**
+	 * The places a block of the tree passes through between dropping onto the stump and lying, looked
+	 * at often enough along its arc that nothing a block wide is stepped over.
+	 */
+	private static List<BlockPos> arc(BlockPos pos, Vec3 pivot, Vec3 axis) {
+		Vec3 from = Vec3.atCenterOf(pos).subtract(0, 1, 0).subtract(pivot);
 		int steps = Math.max(2, (int) Math.ceil(from.length() * Math.PI / 2));
+		List<BlockPos> arc = new ArrayList<>(steps);
 		for (int step = 1; step < steps; step++) {
 			double angle = Math.PI / 2 * step / steps;
 			double cos = Math.cos(angle);
 			double sin = Math.sin(angle);
 			Vec3 turning = from.scale(cos).add(axis.cross(from).scale(sin)).add(axis.scale(axis.dot(from) * (1 - cos)));
-			BlockPos at = BlockPos.containing(pivot.add(turning));
-			if (at.equals(cut) || tree.has(at)) continue;
-			if (!level.hasChunkAt(at) || !open(level, at)) return true;
+			arc.add(BlockPos.containing(pivot.add(turning)));
 		}
-		return false;
+		return arc;
+	}
+
+	/**
+	 * The leaves of other trees the fall breaks: each it sweeps through on the way down by a one in
+	 * {@value #SWEPT_BREAKS} chance, each where something of it comes to rest, its own landing place or
+	 * one taken that it broke against, by one in {@value #LANDED_ON_BREAKS}. Only natural leaves, never
+	 * one somebody placed, and only where the player's work rights reach; never a log, which would
+	 * leave the tree it holds up hanging in the air.
+	 */
+	private static List<BlockPos> bruised(ServerLevel level, ServerPlayer player, Tree tree,
+			List<Map.Entry<BlockPos, BlockState>> blocks, Map<BlockPos, BlockPos> turned, List<Lay> lays, List<Drop> drops,
+			Vec3 pivot, Vec3 axis) {
+		Set<BlockPos> landedOn = new HashSet<>();
+		for (Map.Entry<BlockPos, BlockState> block : blocks) landedOn.add(turned.get(block.getKey()));
+		for (Lay lay : lays) landedOn.add(lay.at());
+		for (Drop drop : drops) landedOn.add(drop.at());
+		Set<BlockPos> swept = new HashSet<>();
+		for (Map.Entry<BlockPos, BlockState> block : blocks) swept.addAll(arc(block.getKey(), pivot, axis));
+		swept.removeAll(landedOn);
+		List<BlockPos> bruised = new ArrayList<>();
+		for (BlockPos at : landedOn) if (bruises(level, player, tree, at, LANDED_ON_BREAKS)) bruised.add(at);
+		for (BlockPos at : swept) if (bruises(level, player, tree, at, SWEPT_BREAKS)) bruised.add(at);
+		return bruised;
+	}
+
+	private static boolean bruises(ServerLevel level, ServerPlayer player, Tree tree, BlockPos at, int odds) {
+		if (tree.has(at) || !level.hasChunkAt(at)) return false;
+		BlockState there = level.getBlockState(at);
+		return breakable(there) && level.getRandom().nextInt(odds) == 0 && mayBreak(level, player, at, there);
+	}
+
+	/** A natural leaf of some other tree, which the fall may break. */
+	private static boolean breakable(BlockState state) {
+		return leaf(state) && !state.getValue(LeavesBlock.PERSISTENT);
 	}
 
 	/** The branch logs still joined to a landed trunk log through landed logs, as they grew: anything else hangs off a broken one. */
@@ -888,6 +949,10 @@ public final class Felling {
 		for (Drop drop : fall.drops) {
 			BlockPos at = standing(level, drop.at());
 			for (ItemStack stack : drop.stacks()) Block.popResource(level, at, stack);
+		}
+		// Unless the leaf the fall broke against was taken or set down by somebody in the meantime.
+		for (BlockPos at : fall.bruised) {
+			if (level.hasChunkAt(at) && breakable(level.getBlockState(at))) level.destroyBlock(at, true);
 		}
 		Vec3 middle = fall.middle;
 		Vec3 spread = fall.spread;
