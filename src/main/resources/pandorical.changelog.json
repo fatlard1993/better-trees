@@ -4,6 +4,13 @@
 		"Canopies that taper off instead of ending in a flat green cube, trees that come down whole when you cut through the trunk, trees that now and then grow far larger than they should, and saplings that plant themselves."
 	],
 	"versions": {
+		"1.3.6": [
+			"A dropped sapling waits until nobody is within 32 blocks before it takes root, so a felled tree's saplings are still lying there while its trunk is chopped up.",
+			"A felled tree's crown lies the shape it stood in: every leaf within decay's reach of its wood stays, not only those touching a log.",
+			"A bee nest falls with its tree: felling shakes its bees out at the player as breaking it would, and it lies where it lands unless the tree comes down on it.",
+			"A tree on a hillside, in sand or snow, or with flowers or mushrooms at its foot falls: the ground and what grows on it are no build.",
+			"A tree felled into another's crown breaks some of its leaves: one in three it sweeps through, one in two it comes to rest on."
+		],
 		"1.3.5": [
 			"Any tree falls whole however big or ancient: the operator's largest-tree setting and its refusal are gone.",
 			"A felled tree's branches lie as they grew, breaking off only where they strike something or, now and then, from the fall alone."
