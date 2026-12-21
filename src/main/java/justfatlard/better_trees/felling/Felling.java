@@ -96,11 +96,12 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * trunk on the side it fell toward. A leaf that lands is lowered by as much as the trunk log beside it
  * settled (the lowest row's log at the same distance along the trunk, or the nearest one), so the
  * crown stays with its trunk, and its row is measured against the trunk as the turn left it. A leaf
- * stays only where it lands against wood: once everything has landed, a leaf with no log of its own
- * kind on any of its six faces (the fallen trunk's or any already there, by the kinship decay uses)
- * breaks into what decay would have given, then and there. One that touches wood is set down one
- * block from a log, as decay will read it, so it stays as long as that wood does, and decays as any
- * leaf does once the wood is chopped away. It is never made persistent: that is a placed leaf, which
+ * stays only within decay's reach of wood: once everything has landed, each leaf's distance is
+ * counted as decay counts it, from a log of its own kind on one of its faces (the fallen tree's or
+ * any already there, by the kinship decay uses) out through the landed leaves of its kind. One within
+ * reach is set down at that distance, so the crown lies as whole as it stood, stays as long as its
+ * wood does, and decays as any leaf does once the wood is chopped away; one beyond it breaks into what
+ * decay would have given, then and there. It is never made persistent: that is a placed leaf, which
  * would stop a neighbouring tree being felled.
  *
  * <p>Blocks are set down only in open places: air, or plants and snow a block would push aside, never
@@ -823,18 +824,20 @@ public final class Felling {
 		}
 		ServerLevel level = fall.level;
 		// The wood first, so each leaf is judged by what lies beside it once everything has landed.
+		List<Lay> leaves = new ArrayList<>();
 		for (Lay lay : fall.lays) {
 			if (!leaf(lay.state())) set(level, lay, lay.state());
+			else if (level.hasChunkAt(lay.at()) && open(level, lay.at())) leaves.add(lay);
+			else popAll(level, lay);
 		}
-		for (Lay lay : fall.lays) {
-			if (!leaf(lay.state())) continue;
-			// Touching its own wood it reads one block from a log, as decay will read it, so it stays until
-			// that wood is chopped away; touching none it breaks now, rather than lie a moment and decay.
-			if (level.hasChunkAt(lay.at()) && touchesWood(level, lay.at(), lay.state())) {
-				set(level, lay, lay.state().trySetValue(LeavesBlock.DISTANCE, 1));
-			} else {
-				for (ItemStack stack : lay.stacks()) Block.popResource(level, standing(level, lay.at()), stack);
-			}
+		// Each leaf set down at the distance decay will read it at, so the crown lies as whole as it
+		// stood and stays as long as its wood does; one out of decay's reach breaks now, rather than
+		// lie a moment and decay.
+		Map<BlockPos, Integer> reach = reach(level, leaves);
+		for (Lay lay : leaves) {
+			Integer distance = reach.get(lay.at());
+			if (distance == null) popAll(level, lay);
+			else set(level, lay, lay.state().trySetValue(LeavesBlock.DISTANCE, distance));
 		}
 		for (Drop drop : fall.drops) {
 			BlockPos at = standing(level, drop.at());
@@ -856,7 +859,7 @@ public final class Felling {
 			if (!level.getBlockState(lay.at()).isAir()) level.destroyBlock(lay.at(), true);
 			level.setBlock(lay.at(), state, Block.UPDATE_ALL);
 		} else {
-			for (ItemStack stack : lay.stacks()) Block.popResource(level, standing(level, lay.at()), stack);
+			popAll(level, lay);
 		}
 	}
 
@@ -864,15 +867,45 @@ public final class Felling {
 		return state != null && state.getBlock() instanceof LeavesBlock;
 	}
 
-	/** Whether a log this leaf's decay counts as its own wood lies against one of its faces. */
-	private static boolean touchesWood(ServerLevel level, BlockPos at, BlockState leaf) {
-		for (Direction side : Direction.values()) {
-			BlockPos next = at.relative(side);
-			if (!level.hasChunkAt(next)) continue;
-			BlockState there = level.getBlockState(next);
-			if (there.is(BlockTags.LOGS) && LeafKinship.keeps(leaf, there)) return true;
+	/**
+	 * How far each landed leaf is from wood that holds it, counted out through the landed leaves as
+	 * decay counts it: wood of its own kind against a face is one, and each kin leaf after adds one.
+	 * A leaf beyond decay's reach has no entry.
+	 */
+	private static Map<BlockPos, Integer> reach(ServerLevel level, List<Lay> leaves) {
+		Map<BlockPos, BlockState> landed = new HashMap<>();
+		for (Lay lay : leaves) landed.put(lay.at(), lay.state());
+		Map<BlockPos, Integer> reach = new HashMap<>();
+		ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+		for (Lay lay : leaves) {
+			for (Direction side : Direction.values()) {
+				BlockPos next = lay.at().relative(side);
+				if (landed.containsKey(next) || !level.hasChunkAt(next)) continue;
+				BlockState there = level.getBlockState(next);
+				if (there.is(BlockTags.PREVENTS_NEARBY_LEAF_DECAY) && LeafKinship.keeps(lay.state(), there)) {
+					reach.put(lay.at(), 1);
+					queue.add(lay.at());
+					break;
+				}
+			}
 		}
-		return false;
+		while (!queue.isEmpty()) {
+			BlockPos at = queue.poll();
+			int distance = reach.get(at);
+			if (distance + 1 >= LeavesBlock.DECAY_DISTANCE) continue;
+			for (Direction side : Direction.values()) {
+				BlockPos next = at.relative(side);
+				BlockState other = landed.get(next);
+				if (other == null || reach.containsKey(next) || !LeafKinship.keeps(other, landed.get(at))) continue;
+				reach.put(next, distance + 1);
+				queue.add(next);
+			}
+		}
+		return reach;
+	}
+
+	private static void popAll(ServerLevel level, Lay lay) {
+		for (ItemStack stack : lay.stacks()) Block.popResource(level, standing(level, lay.at()), stack);
 	}
 
 	/** For tests: the trees in the air now. */

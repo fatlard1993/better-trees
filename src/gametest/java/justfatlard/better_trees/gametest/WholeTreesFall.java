@@ -31,9 +31,9 @@ import net.minecraft.world.phys.AABB;
  * Chop a birch at its foot with an axe and the whole tree comes down: every log of it gone from where
  * it stood and its crown off the sky, its trunk lying flat on the far side from whoever swung as logs
  * on their side, starting right beside the stump, and the axe worn only the one point the swing cost,
- * so an axe all but worn out still fells a whole tree. The leaves the tree fell onto break, and so
- * do those that land with no wood beside them; the rest lie against the trunk, and stay there long
- * after decay would have taken a leaf out of reach of wood. A log over a dip settles into it; a log whose place in the row is taken
+ * so an axe all but worn out still fells a whole tree. The leaves the tree fell onto break; the rest
+ * lie with the trunk as the crown stood, each read by decay at its true distance from wood, and stay
+ * there long after decay would have taken a leaf out of reach of wood. A log over a dip settles into it; a log whose place in the row is taken
  * snaps off and drops, and the thing there stays. A dark oak, standing on four logs, stands until the
  * last of them is cut. With the player's own setting off, or sneaking, the same swing takes one log
  * and the rest stands; a place it would land that somebody's work rights guard keeps the whole tree
@@ -113,8 +113,8 @@ public final class WholeTreesFall implements FabricClientGameTest {
 						"the trunk does not lie flat east of " + felled + ": " + felled.east(i) + " holds " + lying);
 				}
 				check(!level.getBlockState(felled.east(logs.get())).is(BlockTags.LOGS), "the trunk lies longer than the tree stood");
-				BlockPos bare = bare(level, felled.offset(0, -1, -4), felled.offset(14, 5, 4));
-				check(bare == null, "a leaf of the birch at " + felled + " landed with no wood beside it, at " + bare);
+				BlockPos misread = misread(level, felled.offset(0, -1, -5), felled.offset(16, 6, 5));
+				check(misread == null, "a leaf of the birch at " + felled + " landed out of reach of wood, or reads the wrong distance from it, at " + misread);
 				AABB around = new AABB(felled).inflate(16, 12, 7);
 				int dropped = items(level, around, Items.BIRCH_LOG);
 				check(dropped == 1, "only the cut log should drop, and " + dropped + " birch logs lie as drops");
@@ -199,12 +199,12 @@ public final class WholeTreesFall implements FabricClientGameTest {
 				ServerLevel level = server.overworld();
 				check(count(level, crowned, true) >= 4, "no birch grew at " + crowned);
 				crownLeaves.set(count(level, crowned, false));
-				// Leaves two blocks to the side of the trunk land two blocks to the side of it, with no wood beside them.
+				// Leaves two blocks to the side of the trunk land two blocks to the side of it, held through the leaves between.
 				int aside = 0;
 				for (int y = 1; y <= 14; y++) {
 					for (int z : new int[] {-2, 2}) if (level.getBlockState(crowned.offset(0, y, z)).getBlock() instanceof LeavesBlock) aside++;
 				}
-				check(aside > 0, "the birch at " + crowned + " has no leaf two blocks beside its trunk to land away from wood");
+				check(aside > 0, "the birch at " + crowned + " has no leaf two blocks beside its trunk to land beside it");
 				for (int x = 1; x <= 12; x++) for (int z : new int[] {-2, -1, 1, 2}) {
 					level.setBlockAndUpdate(crowned.offset(x, -1, z), Blocks.AIR.defaultBlockState());
 				}
@@ -229,26 +229,24 @@ public final class WholeTreesFall implements FabricClientGameTest {
 				check(lying >= 4, "the birch at " + crowned + " landed with " + lying + " of its " + crownLeaves.get() + " leaves");
 				check(lying < crownLeaves.get(), "every one of the birch at " + crowned + "'s " + crownLeaves.get()
 					+ " leaves landed, the side it fell onto too");
+				int besideIt = 0;
 				for (int x = 1; x <= 12; x++) for (int z : new int[] {-2, 2}) {
-					BlockPos aside = crowned.offset(x, 0, z);
-					check(!(level.getBlockState(aside).getBlock() instanceof LeavesBlock), "a leaf of the birch at " + crowned
-						+ " lies two blocks beside its trunk, with no wood beside it, at " + aside);
+					if (level.getBlockState(crowned.offset(x, 0, z)).getBlock() instanceof LeavesBlock) besideIt++;
 				}
-				BlockPos bare = bare(level, crowned.offset(0, -1, -4), crowned.offset(14, 5, 4));
-				check(bare == null, "a leaf of the birch at " + crowned + " landed with no wood beside it, at " + bare);
-				// Read by decay as one block from a log, so nothing but chopping the wood away takes it.
-				BlockPos stale = stale(level, crowned.offset(0, -1, -4), crowned.offset(14, 5, 4));
-				check(stale == null, "a leaf of the birch at " + crowned + " landed against wood but reads "
-					+ (stale == null ? "" : level.getBlockState(stale).getValue(LeavesBlock.DISTANCE)) + " from a log, at " + stale);
+				check(besideIt > 0, "the birch at " + crowned + " landed with none of its leaves two blocks beside its trunk: the crown lies narrower than it stood");
+				// Read by decay at its true distance from wood, so nothing but chopping the wood away takes it.
+				BlockPos misread = misread(level, crowned.offset(0, -1, -5), crowned.offset(16, 6, 5));
+				check(misread == null, "a leaf of the birch at " + crowned + " landed out of reach of wood, or reads "
+					+ (misread == null ? "" : level.getBlockState(misread).getValue(LeavesBlock.DISTANCE)) + " from it, at " + misread);
 				crownLeaves.set(lying);
 			});
-			// Long past the tick decay would take them on, the leaves against the trunk are still there.
+			// Long past the tick decay would take them on, the leaves of the fallen crown are still there.
 			session.waitTicks(200);
 			session.onServer(server -> {
 				ServerLevel level = server.overworld();
 				int lying = leaves(level, crowned.offset(1, 0, -3), crowned.offset(12, 3, 3));
 				check(lying == crownLeaves.get(), "the birch at " + crowned + " landed with " + crownLeaves.get()
-					+ " leaves against its trunk, and " + lying + " are left ten seconds on");
+					+ " leaves, and " + lying + " are left ten seconds on");
 			});
 
 			// Over a dip, a trunk log settles into it rather than bridging it.
@@ -508,22 +506,38 @@ public final class WholeTreesFall implements FabricClientGameTest {
 		return found;
 	}
 
-	/** A leaf in the box with no log against any of its faces, or null for none. */
-	private static BlockPos bare(ServerLevel level, BlockPos from, BlockPos to) {
+	/**
+	 * A leaf in the box that is out of decay's reach of a log, or whose distance is not the one decay
+	 * counts for it, from logs out through the box's leaves; null for none.
+	 */
+	private static BlockPos misread(ServerLevel level, BlockPos from, BlockPos to) {
+		java.util.Map<BlockPos, Integer> reach = new java.util.HashMap<>();
+		java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
+		java.util.List<BlockPos> leaves = new java.util.ArrayList<>();
 		for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
 			if (!(level.getBlockState(pos).getBlock() instanceof LeavesBlock)) continue;
-			boolean wood = false;
-			for (Direction side : Direction.values()) wood |= level.getBlockState(pos.relative(side)).is(BlockTags.LOGS);
-			if (!wood) return pos.immutable();
+			leaves.add(pos.immutable());
+			for (Direction side : Direction.values()) {
+				if (level.getBlockState(pos.relative(side)).is(BlockTags.LOGS)) {
+					reach.put(pos.immutable(), 1);
+					queue.add(pos.immutable());
+					break;
+				}
+			}
 		}
-		return null;
-	}
-
-	/** A leaf in the box whose distance from wood is not one, or null for none. */
-	private static BlockPos stale(ServerLevel level, BlockPos from, BlockPos to) {
-		for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
-			BlockState state = level.getBlockState(pos);
-			if (state.getBlock() instanceof LeavesBlock && state.getValue(LeavesBlock.DISTANCE) != 1) return pos.immutable();
+		while (!queue.isEmpty()) {
+			BlockPos at = queue.poll();
+			for (Direction side : Direction.values()) {
+				BlockPos next = at.relative(side);
+				if (!(level.getBlockState(next).getBlock() instanceof LeavesBlock) || reach.containsKey(next)) continue;
+				reach.put(next, reach.get(at) + 1);
+				queue.add(next);
+			}
+		}
+		for (BlockPos leaf : leaves) {
+			Integer distance = reach.get(leaf);
+			if (distance == null || distance >= LeavesBlock.DECAY_DISTANCE
+					|| level.getBlockState(leaf).getValue(LeavesBlock.DISTANCE) != distance) return leaf;
 		}
 		return null;
 	}
