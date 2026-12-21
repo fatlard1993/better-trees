@@ -30,7 +30,7 @@ public abstract class ItemEntityMixin {
 
 		ItemEntity self = (ItemEntity) (Object) this;
 		if (!(self.level() instanceof ServerLevel level)) return;
-		if (self.tickCount < SelfSeeding.SETTLE_TICKS || !self.onGround()) return;
+		if (self.tickCount < SelfSeeding.SETTLE_TICKS || !self.onGround() || SelfSeeding.attended(level, self)) return;
 
 		betterTrees$rolled = true;
 		SelfSeeding.tryTakeRoot(level, self);

@@ -44,6 +44,20 @@ public final class SelfSeeding {
 	 */
 	public static final int SETTLE_TICKS = 1200;
 
+	/**
+	 * How near a player keeps a seed from taking root: far enough to cover the length of a felled
+	 * giant, whose saplings rooted while the player was still chopping up its trunk.
+	 */
+	private static final double ATTENDED_WITHIN = 32;
+
+	/**
+	 * Whether somebody is near enough that the seed has not been left. It keeps its one chance
+	 * for when they have gone, which is still well inside vanilla's five-minute despawn.
+	 */
+	public static boolean attended(ServerLevel level, ItemEntity item) {
+		return level.hasNearbyAlivePlayer(item.getX(), item.getY(), item.getZ(), ATTENDED_WITHIN);
+	}
+
 	/** Vanilla's bonemeal puff, which is the growth this is standing in for. */
 	private static final int GROWTH_PARTICLES = 2005;
 
