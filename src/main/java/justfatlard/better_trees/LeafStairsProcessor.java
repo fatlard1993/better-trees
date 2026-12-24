@@ -271,9 +271,8 @@ public class LeafStairsProcessor {
         // clue that anything is down there. Sent to the in-place path instead, which reads the leaf
         // off the tree standing in front of it and therefore keeps whatever it finds.
         if (isAzalea(dominant(leafCounts))) fancyKey = null;
-        // Vanilla has two big spruces: the mega spruce, bushy to the ground, and the mega pine,
-        // a bare trunk with its crown at the top. An ancient is one or the other, evens.
-        boolean pine = dominantLog == Blocks.SPRUCE_LOG && random.nextBoolean();
+        AncientTrees.SpruceForm spruce = dominantLog == Blocks.SPRUCE_LOG ? AncientTrees.SpruceForm.roll(random) : null;
+        boolean pine = spruce == AncientTrees.SpruceForm.PINE;
         if (pine) fancyKey = TreeFeatures.MEGA_PINE;
 
         // No bigger variant to swap in, so grow the ancient form out of the tree already standing.
@@ -301,6 +300,11 @@ public class LeafStairsProcessor {
         for (BlockPos pos : own.leaves()) saved.put(pos, stateAt(level, pos));
         for (BlockPos pos : saved.keySet()) setGuarded(level, pos, Blocks.AIR.defaultBlockState(), 4);
         dropUnsupported(level, saved.keySet());
+
+        if (spruce == AncientTrees.SpruceForm.TIERED) {
+            TieredSpruce.grow(level, origin, random);
+            return true;
+        }
 
         if (!feature.get().value().place(level, chunkGenerator, random, origin)) {
             for (Map.Entry<BlockPos, BlockState> e : saved.entrySet()) setGuarded(level, e.getKey(), e.getValue(), 4);
@@ -797,7 +801,7 @@ public class LeafStairsProcessor {
         return true;
     }
 
-    private static BlockState stateAt(LevelAccessor level, BlockPos pos) {
+    static BlockState stateAt(LevelAccessor level, BlockPos pos) {
         if (!AncientTrees.reachable(pos)) return Blocks.AIR.defaultBlockState();
 
         return level.getBlockState(pos);
@@ -818,7 +822,7 @@ public class LeafStairsProcessor {
      * it - and auditing every one of those sums by hand is the kind of arithmetic that is right until
      * somebody adds a species. Funnelling the writes is what makes the bound hold regardless.
      */
-    private static boolean setGuarded(LevelAccessor level, BlockPos pos, BlockState state, int flags) {
+    static boolean setGuarded(LevelAccessor level, BlockPos pos, BlockState state, int flags) {
         if (!AncientTrees.reachable(pos)) return false;
 
         // Every write here asks for the clients to be told, even the ones whose callers pass

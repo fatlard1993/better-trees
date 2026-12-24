@@ -3,6 +3,7 @@ package justfatlard.better_trees;
 import net.minecraft.core.BlockPos;
 import net.minecraft.data.worldgen.features.TreeFeatures;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.server.level.ServerChunkCache;
@@ -40,6 +41,20 @@ public class AncientTrees {
         m.put(Blocks.DARK_OAK_LOG, TreeFeatures.DARK_OAK);
         m.put(Blocks.PALE_OAK_LOG, TreeFeatures.PALE_OAK_BONEMEAL);
         LOG_TO_FANCY = m;
+    }
+
+    /** The shapes an ancient spruce takes, each as likely as the others. */
+    public enum SpruceForm {
+        /** Vanilla's mega spruce grown on: bushy to the ground. */
+        CONE,
+        /** Vanilla's mega pine grown on: a bare trunk with its crown at the top. */
+        PINE,
+        /** {@link TieredSpruce}, which vanilla has nothing like. */
+        TIERED;
+
+        public static SpruceForm roll(RandomSource random) {
+            return values()[random.nextInt(values().length)];
+        }
     }
 
     // ── Worldgen reach limit ─────────────────────────────────────────────────

@@ -9,6 +9,7 @@ For what the mod is and how it plays, see [README.md](README.md).
 | `LeafStairsBlock.java` | The block: decay, snow, waterlogging, and being stood on |
 | `LeafStairsProcessor.java` | Finding a finished tree's edge leaves and swapping them |
 | `AncientTrees.java` | The roll for an oversized variant, and keeping its shape honest |
+| `TieredSpruce.java` | The ancient spruce in tiers, built whole rather than grown from a vanilla form |
 | `AncientMushrooms.java` | Cap stairs and the ancient form for huge mushrooms and fungi |
 | `LeafKinship.java` | Which wood a leaf belongs to, worked out from names |
 | `SelfSeeding.java` | A dropped sapling's one chance to take root |
