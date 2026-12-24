@@ -4,6 +4,9 @@
 		"Canopies that taper off instead of ending in a flat green cube, trees that come down whole when you cut through the trunk, trees that now and then grow far larger than they should, and saplings that plant themselves."
 	],
 	"versions": {
+		"1.3.7": [
+			"An ancient spruce can be a Christmas tree: four logs of trunk, bare at the foot, under tier after tier of skirts closing to one leaf at the tip."
+		],
 		"1.3.6": [
 			"A dropped sapling waits until nobody is within 32 blocks before it takes root, so a felled tree's saplings are still lying there while its trunk is chopped up.",
 			"A felled tree's crown lies the shape it stood in: every leaf within decay's reach of its wood stays, not only those touching a log.",
