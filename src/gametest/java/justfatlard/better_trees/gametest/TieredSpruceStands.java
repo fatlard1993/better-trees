@@ -56,7 +56,9 @@ public final class TieredSpruceStands implements FabricClientGameTest {
 				}
 				int tip = top(level, at);
 				check(count(level, at, tip, false) == 1, "the tip is not one leaf");
-				check(tip >= 28, "only " + tip + " blocks to the tip");
+				check(tip >= 27, "only " + tip + " blocks to the tip");
+				check(count(level, at, tip - 3, true) == 4, "more than two layers of leaves between the trunk and the tip");
+				check(count(level, at, tip - 2, true) == 0 && count(level, at, tip - 1, true) == 0, "bare trunk right under the tip");
 				int skirts = 0;
 				for (int y = TieredSpruce.FOOT; y < tip - 8; y += 3) {
 					int skirt = count(level, at, y, false), above = count(level, at, y + 1, false), drawnIn = count(level, at, y + 2, false);

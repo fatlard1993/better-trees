@@ -76,8 +76,7 @@ public final class TieredSpruce {
                 }
             }
         }
-        for (int dx = 0; dx <= 1; dx++) for (int dz = 0; dz <= 1; dz++) crown.add(foot.offset(dx, cone, dz));
-        crown.add(foot.above(cone + 1));
+        crown.add(foot.above(cone));
         crown.removeIf(pos -> logs.contains(pos) || !isFree(level, pos));
 
         for (BlockPos log : logs) LeafStairsProcessor.setGuarded(level, log, Blocks.SPRUCE_LOG.defaultBlockState(), 4);
