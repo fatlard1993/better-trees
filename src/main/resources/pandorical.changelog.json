@@ -4,6 +4,10 @@
 		"Canopies that taper off instead of ending in a flat green cube, trees that come down whole when you cut through the trunk, trees that now and then grow far larger than they should, and saplings that plant themselves."
 	],
 	"versions": {
+		"1.3.9": [
+			"Cobwebs come down with the tree they are strung to, and one on the trunk no longer keeps it standing.",
+			"A felled tree no longer comes down on somebody and shuts them in the trunk: they are stepped clear."
+		],
 		"1.3.8": [
 			"The Christmas tree spruce closes to its tip in two layers of leaves over the trunk, not three."
 		],
