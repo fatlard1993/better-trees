@@ -938,7 +938,15 @@ public final class Felling {
 		}
 	}
 
+	/** Whoever stands where the trunk comes down is stepped out from under it. */
 	private static void land(Fall fall) {
+		AABB lies = null;
+		for (Lay lay : fall.lays) lies = lies == null ? new AABB(lay.at()) : lies.minmax(new AABB(lay.at()));
+		if (lies == null) setDown(fall);
+		else PandoricalApi.landing().makeRoom(fall.level, lies, () -> setDown(fall));
+	}
+
+	private static void setDown(Fall fall) {
 		for (Piece piece : fall.drawing) {
 			DRAWN.remove(piece.display().getUUID());
 			piece.display().discard();
