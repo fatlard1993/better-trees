@@ -12,6 +12,8 @@ Cut it higher up and only what is above the cut falls; the rest stays as a stump
 
 **Mind the bees.** A bee nest falls with its tree. Felling it shakes the bees out as breaking the nest would: they come for you unless the nest is smoked with a campfire under it, and the bees flying round it join in. The nest comes down with the wood it hangs on and lies where it lands, empty until its bees find it again. It is crushed where the tree comes down on it: driven into the ground, landing where something already is, or on a branch that breaks away.
 
+**Cobwebs come down too.** A web strung to the tree tears as the tree starts to fall and drops its string, and a web on the trunk no longer keeps the tree standing. One that something else still holds on two sides, a wall and a floor say, stays where it is. The same goes for webs left when a crown's leaves fall by themselves.
+
 **Sneak to take one log.** Or turn it off for yourself on Better Trees' page of the mod menu (`/pandorical settings better-trees-justfatlard felling false` without Pandorical). Operators can turn it off for everyone. Any tree falls whole, however big or ancient.
 
 **A fallen trunk is just wood.** Chop it a log at a time, or a crack at a time with [Powerstrike](https://github.com/fatlard1993/powerstrike)'s enchantment. So is a branch: cutting a log that lies on its side never brings anything down.

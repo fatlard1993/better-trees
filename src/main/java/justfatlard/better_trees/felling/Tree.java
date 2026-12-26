@@ -29,7 +29,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
  * (soil, grass, moss, mud, sand, gravel, clay, snow), cocoa and mangrove roots, so
  * a log built into planks, glass or stone (a treehouse floor, a cabin wall) stops it, and so does
  * a creaking heart or a beehive somebody hung there. A bee nest, which grows on trees, falls with
- * it;</li>
+ * it, and a cobweb, which spiders spin on them, comes down with it ({@link HangingWebs});</li>
  * <li>it wears a crown of natural leaves, which no player can place: a leaf put down by hand is
  * persistent, so a bare log pillar, or a tree somebody has hedged with leaves of their own, is
  * not felled;</li>
@@ -257,7 +257,8 @@ public final class Tree {
 			|| state.is(Blocks.MANGROVE_PROPAGULE)
 			|| state.is(Blocks.MOSS_CARPET)
 			|| state.is(Blocks.PALE_MOSS_CARPET)
-			|| state.is(Blocks.PALE_HANGING_MOSS);
+			|| state.is(Blocks.PALE_HANGING_MOSS)
+			|| state.is(Blocks.COBWEB);
 	}
 
 	private static Found refused(Refusal why) {

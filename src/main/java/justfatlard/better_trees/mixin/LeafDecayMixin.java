@@ -1,5 +1,6 @@
 package justfatlard.better_trees.mixin;
 
+import justfatlard.better_trees.felling.HangingWebs;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -48,5 +49,6 @@ public abstract class LeafDecayMixin {
 
 		Block.dropResources(settled, level, pos);
 		level.removeBlock(pos, false);
+		HangingWebs.tearFrom(level, pos);
 	}
 }

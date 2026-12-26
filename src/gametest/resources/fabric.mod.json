@@ -21,7 +21,8 @@
 			"justfatlard.better_trees.gametest.FallenLeafStairsTurnWithTheTree",
 			"justfatlard.better_trees.gametest.FallingTreesAreSeenFromAfar",
 			"justfatlard.better_trees.gametest.FallingLeavesKeepTheirColour",
-			"justfatlard.better_trees.gametest.Showcase"
+			"justfatlard.better_trees.gametest.Showcase",
+			"justfatlard.better_trees.gametest.WebsComeDown"
 		]
 	},
 	"depends": {

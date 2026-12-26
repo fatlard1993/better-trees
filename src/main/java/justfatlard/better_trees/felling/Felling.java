@@ -118,6 +118,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * crushed, giving what breaking it gives, where it is driven below the trunk's row, where its place
  * is taken, or where the wood it hung on broke away.
  *
+ * <p><b>Cobwebs.</b> The webs strung to it tear as it starts to fall, giving their string: see
+ * {@link HangingWebs}.
+ *
  * <p>Blocks are set down only in open places: air, or plants and snow a block would push aside, never
  * water. Every block of the tree, every place it turns to and every place a log or leaf settles into
  * is asked of Pandorical's work rights before the cut; a place taken while it fell gets that block's
@@ -330,7 +333,15 @@ public final class Felling {
 				log ? player : null, log ? axe : ItemStack.EMPTY) : List.of());
 		}
 
-		Landing landing = new Landing(level, tree, cut);
+		// The cobwebs strung to it, less any that somebody's work rights guard: those stay, and the tree still falls.
+		Set<BlockPos> webs = new HashSet<>();
+		List<BlockPos> stood = new ArrayList<>(turned.keySet());
+		stood.add(cut);
+		for (BlockPos web : HangingWebs.of(level, at -> at.equals(cut) || tree.has(at), stood)) {
+			if (mayBreak(level, player, web, level.getBlockState(web))) webs.add(web);
+		}
+
+		Landing landing = new Landing(level, tree, cut, webs);
 		Map<BlockPos, Integer> settled = new HashMap<>();
 		List<Drop> drops = new ArrayList<>();
 		List<Lay> lays = new ArrayList<>();
@@ -366,7 +377,7 @@ public final class Felling {
 		Map<BlockPos, BlockPos> resting = new HashMap<>();
 		for (BlockPos log : branchLogs) {
 			BlockPos rest = turned.get(log).below(nearest(sinks, along(turned.get(log), cut, toward)));
-			if (!landing.clear(rest) || struck(level, tree, cut, log, pivot, axis) || snapsByChance && level.getRandom().nextInt(SNAPS) == 0) continue;
+			if (!landing.clear(rest) || struck(level, tree, cut, webs, log, pivot, axis) || snapsByChance && level.getRandom().nextInt(SNAPS) == 0) continue;
 			landing.claim(rest);
 			resting.put(log, rest);
 		}
@@ -433,6 +444,7 @@ public final class Felling {
 		List<Display.BlockDisplay> displays = watched(level, pivot) ? draw(level, tree, blocks, cut) : List.of();
 
 		for (Map.Entry<BlockPos, BlockState> nest : tree.nests.entrySet()) disturb(level, player, nest.getKey(), nest.getValue());
+		for (BlockPos web : webs) level.destroyBlock(web, dropping, player);
 		for (Map.Entry<BlockPos, BlockState> block : blocks) {
 			level.setBlock(block.getKey(), block.getValue().getFluidState().createLegacyBlock(), Block.UPDATE_ALL);
 		}
@@ -507,9 +519,9 @@ public final class Felling {
 	 * place it passes through between dropping onto the stump and lying. Looked at often enough along
 	 * its arc that nothing a block wide is stepped over.
 	 */
-	private static boolean struck(ServerLevel level, Tree tree, BlockPos cut, BlockPos log, Vec3 pivot, Vec3 axis) {
+	private static boolean struck(ServerLevel level, Tree tree, BlockPos cut, Set<BlockPos> webs, BlockPos log, Vec3 pivot, Vec3 axis) {
 		for (BlockPos at : arc(log, pivot, axis)) {
-			if (at.equals(cut) || tree.has(at)) continue;
+			if (at.equals(cut) || tree.has(at) || webs.contains(at)) continue;
 			if (!level.hasChunkAt(at) || !open(level, at)) return true;
 		}
 		return false;
@@ -707,18 +719,20 @@ public final class Felling {
 		private final ServerLevel level;
 		private final Tree tree;
 		private final BlockPos cut;
+		private final Set<BlockPos> webs;
 		private final Set<BlockPos> taken = new HashSet<>();
 
-		Landing(ServerLevel level, Tree tree, BlockPos cut) {
+		Landing(ServerLevel level, Tree tree, BlockPos cut, Set<BlockPos> webs) {
 			this.level = level;
 			this.tree = tree;
 			this.cut = cut;
+			this.webs = webs;
 		}
 
 		/** Whether something may come to rest here: open now, or the tree's own place, and not landed in. */
 		boolean clear(BlockPos at) {
 			if (taken.contains(at) || level.isOutsideBuildHeight(at) || !level.hasChunkAt(at)) return false;
-			return tree.has(at) || at.equals(cut) || open(level, at);
+			return tree.has(at) || at.equals(cut) || webs.contains(at) || open(level, at);
 		}
 
 		void claim(BlockPos at) {
