@@ -12,7 +12,7 @@ Cut it higher up and only what is above the cut falls; the rest stays as a stump
 
 **Mind the bees.** A bee nest falls with its tree. Felling it shakes the bees out as breaking the nest would: they come for you unless the nest is smoked with a campfire under it, and the bees flying round it join in. The nest comes down with the wood it hangs on and lies where it lands, empty until its bees find it again. It is crushed where the tree comes down on it: driven into the ground, landing where something already is, or on a branch that breaks away.
 
-**Nobody is left under it.** Anyone standing where the trunk comes to rest is stepped to the nearest clear spot beside it.
+**Stand clear.** A trunk hurts whoever it comes down on, player or mob, the way an anvil does: the further up the tree the log that hits you, the harder, and a tall tree's top kills. A helmet helps. Whoever lives through it is under the trunk, and suffocates if it is over their head until they dig out. Whoever cut the tree is held to have done it, and where players can't hurt each other neither can their trees. Operators can turn this off, and then anyone under the trunk is stepped to the nearest clear spot beside it.
 
 **Cobwebs come down too.** A web strung to the tree tears as the tree starts to fall and drops its string, and a web on the trunk no longer keeps the tree standing. One that something else still holds on two sides, a wall and a floor say, stays where it is. The same goes for webs left when a crown's leaves fall by themselves.
 

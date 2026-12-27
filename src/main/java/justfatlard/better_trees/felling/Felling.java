@@ -41,8 +41,10 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Brightness;
 import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.LightLayer;
@@ -122,6 +124,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * crushed, giving what breaking it gives, where it is driven below the trunk's row, where its place
  * is taken, or where the wood it hung on broke away.
  *
+ * <p><b>Whoever is under it.</b> A log hurts whoever it comes down on, harder the further it swung, and
+ * they are left in it to dig out or suffocate; with that turned off they are stepped clear instead.
+ *
  * <p><b>Cobwebs.</b> The webs strung to it tear as it starts to fall, giving their string: see
  * {@link HangingWebs}.
  *
@@ -173,6 +178,11 @@ public final class Felling {
 
 	private static SettingsApi.Setting<Boolean> allowed;
 	private static SettingsApi.Setting<Boolean> wanted;
+	private static SettingsApi.Setting<Boolean> hurts;
+
+	/** What a log does to whoever it comes down on, for each block it fell after the first, and the most it does: an anvil's. */
+	private static final float HURT_A_BLOCK = 2;
+	private static final float HURT_MOST = 40;
 
 	/** Trees falling now, landed in order. */
 	private static final List<Fall> FALLING = new ArrayList<>();
@@ -182,6 +192,9 @@ public final class Felling {
 	private static final List<Display.BlockDisplay> STRAYS = new ArrayList<>();
 
 	private record Drop(BlockPos at, List<ItemStack> stacks) {}
+
+	/** Where a log comes down, and how far it fell. */
+	private record Blow(BlockPos at, int fell) {}
 
 	/** A log or leaf set down at {@code at}, or dropped as {@code stacks} if that place is taken by then. */
 	private record Lay(BlockPos at, BlockState state, List<ItemStack> stacks) {}
@@ -216,10 +229,12 @@ public final class Felling {
 		final Vec3 middle;
 		final Vec3 spread;
 		final BlockState sound;
+		final List<Blow> blows;
+		final UUID chopper;
 		Stage stage = Stage.SHOWN;
 
 		Fall(ServerLevel level, List<Piece> drawing, Vector3f axis, int turnTicks, long now, List<Lay> lays,
-				List<Drop> drops, List<BlockPos> bruised, Vec3 middle, Vec3 spread, BlockState sound) {
+				List<Drop> drops, List<BlockPos> bruised, Vec3 middle, Vec3 spread, BlockState sound, List<Blow> blows, UUID chopper) {
 			this.level = level;
 			this.drawing = drawing;
 			this.axis = axis;
@@ -237,6 +252,8 @@ public final class Felling {
 			this.middle = middle;
 			this.spread = spread;
 			this.sound = sound;
+			this.blows = blows;
+			this.chopper = chopper;
 		}
 	}
 
@@ -244,6 +261,9 @@ public final class Felling {
 		allowed = PandoricalApi.settings().serverGroup(Main.MOD_ID, "Better Trees")
 			.toggle("fellingAllowed", "Trees fall whole", true)
 			.describe("Chopping a tree's trunk with an axe brings the whole tree down. Each player can still turn it off for themselves");
+		hurts = PandoricalApi.settings().serverGroup(Main.MOD_ID, "Better Trees")
+			.toggle("fallingHurts", "Falling trees hurt", true)
+			.describe("A trunk hurts whoever it comes down on, more the higher up the tree it hits them from, and buries them. Off, they are stepped clear");
 		wanted = PandoricalApi.settings().group(Main.MOD_ID, "Better Trees")
 			.toggle("felling", "Fell whole trees", true)
 			.describe("Chop a trunk with an axe and the tree comes down. Sneak to take just the one log")
@@ -493,13 +513,17 @@ public final class Felling {
 				(float) (dropped.z - display.getZ())), falls, falls.degrees() < 90 ? 0 : settled.getOrDefault(of, 0)));
 		}
 
+		// Every log of it, whether it lies or breaks there; how high it stood over the cut is how far it swung down.
+		List<Blow> blows = new ArrayList<>();
+		for (BlockPos log : tree.logs.keySet()) blows.add(new Blow(turned.get(log).below(settled.getOrDefault(log, 0)), log.getY() - row));
+
 		Vec3 middle = landing(Vec3.atCenterOf(cut.above(tree.height / 2)).subtract(0, 1, 0), pivot, axis);
 		Vec3 spread = new Vec3(Math.max(1, Math.abs(away.x) * tree.height / 2.0), 0.5,
 			Math.max(1, Math.abs(away.z) * tree.height / 2.0));
 		// A quarter turn takes longer the taller the tree, as one falling does.
 		int ticks = Math.clamp(Math.round(8 * Math.sqrt(tree.height)), 14, 40);
 		Fall fall = new Fall(level, drawing, new Vector3f((float) axis.x, (float) axis.y, (float) axis.z), ticks,
-			level.getServer().getTickCount(), lays, drops, bruised, middle, spread, cutState);
+			level.getServer().getTickCount(), lays, drops, bruised, middle, spread, cutState, blows, player.getUUID());
 		if (drawing.isEmpty()) {
 			land(fall);
 			return;
@@ -1113,12 +1137,36 @@ public final class Felling {
 		}
 	}
 
-	/** Whoever stands where the trunk comes down is stepped out from under it. */
+	/** Whoever stands where the trunk comes down is hurt and left under it, or stepped out from under it where trees do no harm. */
 	private static void land(Fall fall) {
+		if (hurts.get(fall.level.getServer()) && fall.level.getServer().isRunning()) {
+			hurt(fall);
+			setDown(fall);
+			return;
+		}
 		AABB lies = null;
 		for (Lay lay : fall.lays) lies = lies == null ? new AABB(lay.at()) : lies.minmax(new AABB(lay.at()));
 		if (lies == null) setDown(fall);
 		else PandoricalApi.landing().makeRoom(fall.level, lies, () -> setDown(fall));
+	}
+
+	/** One blow each, the hardest that reaches them, dealt by whoever cut the tree unless it is them it lands on. */
+	private static void hurt(Fall fall) {
+		if (fall.blows.isEmpty()) return;
+		AABB under = null;
+		Map<BlockPos, Integer> fell = new HashMap<>();
+		for (Blow blow : fall.blows) {
+			under = under == null ? new AABB(blow.at()) : under.minmax(new AABB(blow.at()));
+			fell.merge(blow.at(), blow.fell(), Math::max);
+		}
+		ServerPlayer chopper = fall.level.getServer().getPlayerList().getPlayer(fall.chopper);
+		for (LivingEntity struck : fall.level.getEntitiesOfClass(LivingEntity.class, under)) {
+			int most = 0;
+			for (BlockPos at : BlockPos.betweenClosed(struck.getBoundingBox().deflate(0.05))) most = Math.max(most, fell.getOrDefault(at, 0));
+			if (most < 2) continue;
+			struck.hurtServer(fall.level, fall.level.damageSources().source(DamageTypes.FALLING_BLOCK, struck == chopper ? null : chopper),
+				Math.min(HURT_MOST, HURT_A_BLOCK * (most - 1)));
+		}
 	}
 
 	private static void setDown(Fall fall) {

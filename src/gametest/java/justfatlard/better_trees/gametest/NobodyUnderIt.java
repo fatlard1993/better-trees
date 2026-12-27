@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -20,7 +21,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
-/** A birch is felled into a crowd standing all round it: none is left in a log or a leaf, and none is sent far. */
+/** With falling trees set to do no harm, a birch is felled into a crowd standing all round it: none is left in a log or a leaf, and none is sent far. */
 public final class NobodyUnderIt implements FabricClientGameTest {
 	private static final int OUT = 8;
 
@@ -35,6 +36,7 @@ public final class NobodyUnderIt implements FabricClientGameTest {
 			session.onServer(server -> {
 				ServerLevel level = server.overworld();
 				session.player().setGameMode(GameType.SURVIVAL);
+				hurts(server, false);
 				server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
 					"place feature minecraft:birch %d %d %d".formatted(foot.getX(), foot.getY(), foot.getZ()));
 				for (Direction way : Direction.Plane.HORIZONTAL) for (int out = 1; out <= OUT; out++) {
@@ -63,8 +65,14 @@ public final class NobodyUnderIt implements FabricClientGameTest {
 				}
 				if (under == 0) throw new AssertionError("the birch fell on nobody: the scene is wrong");
 				for (Villager one : crowd) one.discard();
+				hurts(server, true);
 			});
 			System.out.println("[better-trees test] PASSED NobodyUnderIt");
 		});
+	}
+
+	static void hurts(MinecraftServer server, boolean so) {
+		server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),
+			"pandorical settings better-trees-justfatlard fallingHurts " + so);
 	}
 }

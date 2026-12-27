@@ -15,7 +15,7 @@ Three smaller things ride along: some trees grow far larger than they should, a 
 - **Leaf stairs.** After any tree finishes generating, its outermost edge leaves are swapped for matching leaf stairs. They are leaves, not decoration: they decay, they are tinted to match their parent, and they are walked on like stairs.
 - **Leaves keep to their own wood.** A leaf only counts wood of its own species, so fell an oak and its leaves come down, whatever else is nearby.
 - **Ancient trees.** A small chance, 0.5% and during worldgen only, that a tree generates as its larger fancy or mega variant.
-- **Whole trees fall.** Cut through a tree's trunk with an axe and the whole tree comes down. **Sneak to take one log.**
+- **Whole trees fall.** Cut through a tree's trunk with an axe and the whole tree comes down, away from you or toward its heavier side. **Stand clear:** it hurts whoever it lands on. **Sneak to take one log.**
 - **Self-seeding saplings.** A dropped sapling lying on ground it could grow in gets one chance to take root there.
 
 ## Learn more
