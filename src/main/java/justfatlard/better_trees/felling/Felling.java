@@ -82,7 +82,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * dip or hangs off a ledge; it lies along the ground as the ground lies. A trunk log whose place in
  * the row is taken (a stone, a fence, a hillside) <em>snaps</em> there: that log drops as a loose log,
  * the thing in its way is left as it was, and the pieces either side settle as any log does. A log
- * with nothing under it for {@value #DEEPEST} blocks drops as a loose log instead of lying.
+ * with nothing under it for {@value #DEEPEST} blocks drops as a loose log instead of lying. A trunk
+ * thicker than one log is too stiff for that: it settles and breaks in whole lengths ({@link #together}).
  *
  * <p><b>The branches.</b> A branch keeps its shape: each of its logs lands where the turn carries
  * it, lowered as a leaf is, turned with it, so a limb that grew out sideways lies sideways and one
@@ -364,9 +365,11 @@ public final class Felling {
 		trunkLogs.sort(Comparator.comparingInt((BlockPos log) -> turned.get(log).getY()).thenComparingInt(log -> along(log, cut, toward)));
 		TreeMap<Integer, Integer> sinks = new TreeMap<>();
 		Set<BlockPos> laidTrunk = new HashSet<>();
+		Map<BlockPos, BlockPos> rests = trunk.stream().anyMatch(log -> !(log.getX() == cut.getX() && log.getZ() == cut.getZ()))
+			? together(trunkLogs, turned, landing) : null;
 		for (BlockPos log : trunkLogs) {
 			BlockPos at = turned.get(log);
-			BlockPos rest = landing.settle(at);
+			BlockPos rest = rests == null ? landing.settle(at) : rests.get(log);
 			if (rest == null) {
 				addDrop(drops, at, stacks.get(log));
 				continue;
@@ -571,6 +574,55 @@ public final class Felling {
 			arc.add(BlockPos.containing(pivot.add(turning)));
 		}
 		return arc;
+	}
+
+	/** A thick trunk hanging further than this past the last place that holds it breaks there. */
+	static final int OVERHANG = 3;
+
+	/**
+	 * Where the logs of a trunk thicker than one come to rest. It is one body: a round of it (the logs
+	 * that stood at one height) with any of its places taken breaks right across, and each length
+	 * between breaks comes down whole until any of it is held up, bridging what is lower. A log that
+	 * is in none of these rests nowhere.
+	 */
+	private static Map<BlockPos, BlockPos> together(List<BlockPos> trunk, Map<BlockPos, BlockPos> turned, Landing landing) {
+		TreeMap<Integer, List<BlockPos>> rounds = new TreeMap<>();
+		for (BlockPos log : trunk) rounds.computeIfAbsent(log.getY(), y -> new ArrayList<>()).add(log);
+		// How far each round could come down alone: none for one that breaks, and past reach for one over nothing.
+		TreeMap<Integer, Integer> room = new TreeMap<>();
+		rounds.forEach((y, round) -> {
+			int least = DEEPEST + 1;
+			for (BlockPos log : round) {
+				BlockPos at = turned.get(log);
+				if (!landing.clear(at)) return;
+				int down = 0;
+				while (down <= DEEPEST && landing.clear(at.below(down + 1))) down++;
+				least = Math.min(least, down);
+			}
+			room.put(y, least);
+		});
+		Map<BlockPos, BlockPos> rests = new HashMap<>();
+		ArrayDeque<int[]> lengths = new ArrayDeque<>();
+		for (int y : room.keySet()) {
+			if (!lengths.isEmpty() && lengths.getLast()[1] == y - 1) lengths.getLast()[1] = y;
+			else lengths.add(new int[] {y, y});
+		}
+		while (!lengths.isEmpty()) {
+			int[] length = lengths.poll();
+			int sink = DEEPEST + 1;
+			for (int y = length[0]; y <= length[1]; y++) sink = Math.min(sink, room.get(y));
+			if (sink > DEEPEST) continue;
+			int first = length[0];
+			while (room.get(first) != sink) first++;
+			int last = length[1];
+			while (room.get(last) != sink) last--;
+			if (first - length[0] > OVERHANG) lengths.add(new int[] {length[0], first - 1});
+			else first = length[0];
+			if (length[1] - last > OVERHANG) lengths.add(new int[] {last + 1, length[1]});
+			else last = length[1];
+			for (int y = first; y <= last; y++) for (BlockPos log : rounds.get(y)) rests.put(log, turned.get(log).below(sink));
+		}
+		return rests;
 	}
 
 	/**
