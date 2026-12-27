@@ -456,7 +456,9 @@ public final class Felling {
 			}
 			int sink = nearest(sinks, along(at, cut, toward));
 			BlockPos rest = at.below(sink);
-			if (!landing.clear(rest)) {
+			// Wood crushes a flower or a crop where it lands. A leaf is not heavy enough, and breaks on it.
+			BlockState onto = level.getBlockState(rest);
+			if (!landing.clear(rest) || Tree.plant(onto) && !onto.canBeReplaced()) {
 				addDrop(drops, rest, stacks.get(leaf.getKey()));
 				continue;
 			}
@@ -673,7 +675,7 @@ public final class Felling {
 	private static VoxelShape solid(ServerLevel level, BlockPos at) {
 		if (!level.hasChunkAt(at)) return Shapes.empty();
 		BlockState there = level.getBlockState(at);
-		return there.canBeReplaced() || leaf(there) ? Shapes.empty() : there.getCollisionShape(level, at);
+		return there.canBeReplaced() || Tree.plant(there) || leaf(there) ? Shapes.empty() : there.getCollisionShape(level, at);
 	}
 
 	/** How far in from a piece's edges it is felt for, so that one sliding past a block's face is not stopped by it. */
@@ -987,10 +989,10 @@ public final class Felling {
 		}
 	}
 
-	/** Whether a fallen block may be set down here: open air, or something a placed block would push aside, but no water. */
+	/** Whether a fallen block may be set down here: open air, something a placed block would push aside, or a plant it crushes, but no water. */
 	private static boolean open(ServerLevel level, BlockPos at) {
 		BlockState there = level.getBlockState(at);
-		return there.canBeReplaced() && there.getFluidState().isEmpty();
+		return (there.canBeReplaced() || Tree.plant(there)) && there.getFluidState().isEmpty();
 	}
 
 	/** A drop that would land inside the ground or a wall is set on top of it instead, if it can be. */

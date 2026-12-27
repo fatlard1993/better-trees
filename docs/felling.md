@@ -6,7 +6,7 @@ Cut through a tree's trunk with an axe and the whole tree comes down: it drops o
 
 **It falls where its weight is.** An even tree tips over away from you. One with more wood and leaves on one side pulls that way, and a tree leaning far enough goes over that way wherever you stand, on top of you included: look up before you cut an acacia.
 
-**It lies on the ground, not on a bump.** Each log of a fallen trunk settles down onto whatever is under it, so a trunk over a dip sinks into it instead of bridging it. Where something stands in the trunk's way, a stone, a fence, the rise of a hill, the trunk snaps there: that log drops as a loose log, the thing in the way is left as it was, and the pieces either side lie down on their own. A thick trunk is stiffer: it comes down in one piece, lies straight over a dip, breaks right across where something is in its way, and breaks off where more than three blocks of it would hang over nothing.
+**It lies on the ground, not on a bump.** Each log of a fallen trunk settles down onto whatever is under it, so a trunk over a dip sinks into it instead of bridging it. Flowers, ferns and crops are crushed under it. Where something stands in the trunk's way, a stone, a fence, the rise of a hill, the trunk snaps there: that log drops as a loose log, the thing in the way is left as it was, and the pieces either side lie down on their own. A thick trunk is stiffer: it comes down in one piece, lies straight over a dip, breaks right across where something is in its way, and breaks off where more than three blocks of it would hang over nothing.
 
 Cut it higher up and only what is above the cut falls; the rest stays as a stump.
 

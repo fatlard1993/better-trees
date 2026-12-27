@@ -6,13 +6,19 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import justfatlard.better_trees.LeafKinship;
+import justfatlard.better_trees.Main;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CocoaBlock;
 import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.VegetationBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
@@ -247,18 +253,19 @@ public final class Tree {
 			|| state.is(Blocks.SNOW_BLOCK)
 			|| state.is(Blocks.POWDER_SNOW)
 			|| state.is(BlockTags.REPLACEABLE_BY_TREES)
-			|| state.is(BlockTags.SAPLINGS)
-			|| state.is(Blocks.BROWN_MUSHROOM)
-			|| state.is(Blocks.RED_MUSHROOM)
-			|| state.is(Blocks.SWEET_BERRY_BUSH)
+			|| plant(state)
 			|| state.getBlock() instanceof CocoaBlock
 			|| state.is(Blocks.MANGROVE_ROOTS)
 			|| state.is(Blocks.MUDDY_MANGROVE_ROOTS)
-			|| state.is(Blocks.MANGROVE_PROPAGULE)
-			|| state.is(Blocks.MOSS_CARPET)
-			|| state.is(Blocks.PALE_MOSS_CARPET)
-			|| state.is(Blocks.PALE_HANGING_MOSS)
 			|| state.is(Blocks.COBWEB);
+	}
+
+	/** Plants the game does not build on its own plant block, other mods' among them. */
+	private static final TagKey<Block> PLANTS = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(Main.MOD_ID, "plants"));
+
+	/** Whether this is something growing: a flower, a fern, a crop, a sapling. Never a build, and nothing a log cannot crush. */
+	static boolean plant(BlockState state) {
+		return state.getBlock() instanceof VegetationBlock || state.is(PLANTS);
 	}
 
 	private static Found refused(Refusal why) {

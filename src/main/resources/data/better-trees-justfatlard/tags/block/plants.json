@@ -1,0 +1,125 @@
+{
+	"values": [
+		"#minecraft:saplings",
+		"minecraft:sugar_cane",
+		"minecraft:bamboo",
+		"minecraft:bamboo_sapling",
+		"minecraft:big_dripleaf",
+		"minecraft:big_dripleaf_stem",
+		"minecraft:moss_carpet",
+		"minecraft:pale_moss_carpet",
+		"minecraft:pale_hanging_moss",
+		"minecraft:spore_blossom",
+		"minecraft:shelf_mushroom",
+		"minecraft:cave_vines",
+		"minecraft:cave_vines_plant",
+		{
+			"id": "dirt-slab-justfatlard:azalea_slab",
+			"required": false
+		},
+		{
+			"id": "dirt-slab-justfatlard:bamboo_slab",
+			"required": false
+		},
+		{
+			"id": "dirt-slab-justfatlard:bamboo_shoot_slab",
+			"required": false
+		},
+		{
+			"id": "dirt-slab-justfatlard:big_dripleaf_slab",
+			"required": false
+		},
+		{
+			"id": "dirt-slab-justfatlard:big_dripleaf_stem_slab",
+			"required": false
+		},
+		{
+			"id": "dirt-slab-justfatlard:cactus_flower_slab",
+			"required": false
+		},
+		{
+			"id": "dirt-slab-justfatlard:firefly_bush_slab",
+			"required": false
+		},
+		{
+			"id": "dirt-slab-justfatlard:moss_carpet_slab",
+			"required": false
+		},
+		{
+			"id": "dirt-slab-justfatlard:pale_moss_carpet_slab",
+			"required": false
+		},
+		{
+			"id": "dirt-slab-justfatlard:spore_blossom_slab",
+			"required": false
+		},
+		{
+			"id": "dirt-slab-justfatlard:sugar_cane_slab",
+			"required": false
+		},
+		{
+			"id": "dirt-slab-justfatlard:sweet_berry_bush_slab",
+			"required": false
+		},
+		{
+			"id": "dirt-slab-justfatlard:oak_sapling_slab",
+			"required": false
+		},
+		{
+			"id": "dirt-slab-justfatlard:spruce_sapling_slab",
+			"required": false
+		},
+		{
+			"id": "dirt-slab-justfatlard:birch_sapling_slab",
+			"required": false
+		},
+		{
+			"id": "dirt-slab-justfatlard:jungle_sapling_slab",
+			"required": false
+		},
+		{
+			"id": "dirt-slab-justfatlard:acacia_sapling_slab",
+			"required": false
+		},
+		{
+			"id": "dirt-slab-justfatlard:dark_oak_sapling_slab",
+			"required": false
+		},
+		{
+			"id": "dirt-slab-justfatlard:cherry_sapling_slab",
+			"required": false
+		},
+		{
+			"id": "dirt-slab-justfatlard:mangrove_propagule_slab",
+			"required": false
+		},
+		{
+			"id": "dirt-slab-justfatlard:pale_oak_sapling_slab",
+			"required": false
+		},
+		{
+			"id": "hemp-craft-justfatlard:wild_hemp",
+			"required": false
+		},
+		{
+			"id": "hemp-craft-justfatlard:hemp_crop",
+			"required": false
+		},
+		{
+			"id": "hemp-craft-justfatlard:hemp_root",
+			"required": false
+		},
+		{
+			"id": "hemp-craft-justfatlard:hemp_stalk",
+			"required": false
+		},
+		{
+			"id": "hemp-craft-justfatlard:hemp_stems",
+			"required": false
+		},
+		{
+			"id": "poopsmith:poop_layer",
+			"required": false
+		}
+	]
+}

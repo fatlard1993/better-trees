@@ -13,7 +13,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoublePlantBlock;
 
 /**
  * The ground a tree grows in and what grows beside it are no build. A birch with a grassy bank
@@ -29,9 +31,16 @@ public final class GroundIsNoBuild implements FabricClientGameTest {
 			level.setBlockAndUpdate(foot.above().north(), Blocks.GRASS_BLOCK.defaultBlockState());
 			level.setBlockAndUpdate(foot.above().south(), Blocks.GRASS_BLOCK.defaultBlockState());
 		}),
-		new Case("a poppy at its foot", true, (level, foot) -> level.setBlockAndUpdate(foot.north(), Blocks.POPPY.defaultBlockState())),
-		new Case("a sapling at its foot", true, (level, foot) -> level.setBlockAndUpdate(foot.north(), Blocks.BIRCH_SAPLING.defaultBlockState())),
-		new Case("a brown mushroom at its foot", true, (level, foot) -> level.setBlockAndUpdate(foot.north(), Blocks.BROWN_MUSHROOM.defaultBlockState())),
+		new Case("a poppy against its trunk", true, (level, foot) -> onABank(level, foot, Blocks.GRASS_BLOCK, Blocks.POPPY)),
+		new Case("a birch sapling against its trunk", true, (level, foot) -> onABank(level, foot, Blocks.GRASS_BLOCK, Blocks.BIRCH_SAPLING)),
+		new Case("a brown mushroom against its trunk", true, (level, foot) -> onABank(level, foot, Blocks.GRASS_BLOCK, Blocks.BROWN_MUSHROOM)),
+		new Case("a fern against its trunk", true, (level, foot) -> onABank(level, foot, Blocks.GRASS_BLOCK, Blocks.FERN)),
+		new Case("a large fern against its trunk", true, (level, foot) -> {
+			level.setBlockAndUpdate(foot.north(), Blocks.GRASS_BLOCK.defaultBlockState());
+			DoublePlantBlock.placeAt(level, Blocks.LARGE_FERN.defaultBlockState(), foot.above().north(), Block.UPDATE_ALL);
+		}),
+		new Case("wheat against its trunk", true, (level, foot) -> onABank(level, foot, Blocks.FARMLAND, Blocks.WHEAT)),
+		new Case("moss carpet against its trunk", true, (level, foot) -> onABank(level, foot, Blocks.MOSS_BLOCK, Blocks.MOSS_CARPET)),
 		new Case("sand against its trunk", true, (level, foot) -> level.setBlockAndUpdate(foot.above().north(), Blocks.SAND.defaultBlockState())),
 		new Case("snow against its trunk", true, (level, foot) -> level.setBlockAndUpdate(foot.above().north(), Blocks.SNOW_BLOCK.defaultBlockState())),
 		new Case("podzol against its trunk", true, (level, foot) -> level.setBlockAndUpdate(foot.above().north(), Blocks.PODZOL.defaultBlockState())),
@@ -61,6 +70,13 @@ public final class GroundIsNoBuild implements FabricClientGameTest {
 				session.waitTicks(60);
 			}
 		});
+	}
+
+	/** Against the first log above the cut: what stands beside the cut itself is never asked about. */
+	private static void onABank(ServerLevel level, BlockPos foot, Block bank, Block plant) {
+		level.setBlockAndUpdate(foot.north(), bank.defaultBlockState());
+		level.setBlockAndUpdate(foot.above().north(), plant.defaultBlockState());
+		check(level.getBlockState(foot.above().north()).is(plant), plant + " would not stand on " + bank);
 	}
 
 	private static void console(Smoke.Session session, String command) {
