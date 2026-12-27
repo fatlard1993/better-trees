@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Function;
 
 import org.joml.Vector3f;
 import org.slf4j.Logger;
@@ -39,6 +40,7 @@ import net.minecraft.stats.Stats;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Brightness;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemStack;
@@ -55,6 +57,7 @@ import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.StairsShape;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
@@ -129,8 +132,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * <p>The fall is <em>declared, not streamed</em>. Each block of the tree a player could see becomes a
  * block display standing where the block stood. Its transformation glides it one block down (vanilla's
  * own interpolation, which moves a translation in a straight line at an even speed: a drop, though not
- * one that gathers pace), then Pandorical's display spins turn it the quarter turn, then a second glide
- * lowers whatever settles. The client moves them; the server sends each change once. Pandorical's
+ * one that gathers pace), then Pandorical's display spins turn it, each piece until it meets something
+ * solid or has gone the whole quarter ({@link #reach}), then a second glide lowers whatever settles. The client moves them; the server sends each change once. Pandorical's
  * moving structures would draw the tree as one mesh, but a structure only turns about the vertical
  * (a ship yaws; it does not capsize), and a tree toppling is a turn about the horizontal.
  *
@@ -182,8 +185,16 @@ public final class Felling {
 	/** A log or leaf set down at {@code at}, or dropped as {@code stacks} if that place is taken by then. */
 	private record Lay(BlockPos at, BlockState state, List<ItemStack> stacks) {}
 
-	/** One block's drawing: {@code about} is the turn's pivot in its own frame, {@code settle} how far it lowers after the turn. */
-	private record Piece(Display.BlockDisplay display, Vector3f about, int settle) {}
+	/**
+	 * One block's drawing: {@code about} is the turn's pivot in its own frame, {@code falls} how far it
+	 * comes down, and {@code settle} how far it lowers after a whole turn.
+	 */
+	private record Piece(Display.BlockDisplay display, Vector3f about, Reach falls, int settle) {}
+
+	/** How far a piece comes down before something solid stops it: whether it drops onto the stump, and how many degrees it turns. */
+	record Reach(boolean drops, double degrees) {
+		static final Reach WHOLE = new Reach(true, 90);
+	}
 
 	/** Where the fall has got to. Each step is told to the clients once, as its tick comes. */
 	private enum Stage { SHOWN, DROPPING, TURNING, SETTLING }
@@ -442,6 +453,22 @@ public final class Felling {
 
 		// The drawing, before the blocks go, so it is lit as the tree was.
 		List<Display.BlockDisplay> displays = watched(level, pivot) ? draw(level, tree, blocks, cut) : List.of();
+		// How far each comes down, while what would stop it can still be told from the tree.
+		Map<BlockPos, Reach> reaches = new HashMap<>();
+		Map<BlockPos, VoxelShape> met = new HashMap<>();
+		if (!displays.isEmpty()) {
+			Function<BlockPos, VoxelShape> solid = at -> met.computeIfAbsent(at,
+				there -> there.equals(cut) || tree.has(there) || webs.contains(there) ? Shapes.empty() : solid(level, there));
+			for (BlockPos log : trunk) reaches.put(log, reach(log, pivot, away, solid));
+			TreeMap<Integer, Double> leans = leans(trunk, laidTrunk, reaches);
+			for (Display.BlockDisplay display : displays) {
+				BlockPos of = display.blockPosition();
+				Reach alone = reaches.containsKey(of) ? reaches.get(of) : reach(of, pivot, away, solid);
+				Integer beside = leans.floorKey(of.getY());
+				double lean = leans.get(beside == null ? leans.firstKey() : beside);
+				reaches.put(of, new Reach(alone.drops(), trunk.contains(of) ? lean : Math.min(alone.degrees(), lean)));
+			}
+		}
 
 		for (Map.Entry<BlockPos, BlockState> nest : tree.nests.entrySet()) disturb(level, player, nest.getKey(), nest.getValue());
 		for (BlockPos web : webs) level.destroyBlock(web, dropping, player);
@@ -458,8 +485,9 @@ public final class Felling {
 		List<Piece> drawing = new ArrayList<>(displays.size());
 		for (Display.BlockDisplay display : displays) {
 			BlockPos of = display.blockPosition();
+			Reach falls = reaches.get(of);
 			drawing.add(new Piece(display, new Vector3f((float) (dropped.x - display.getX()), (float) (dropped.y - display.getY()),
-				(float) (dropped.z - display.getZ())), settled.getOrDefault(of, 0)));
+				(float) (dropped.z - display.getZ())), falls, falls.degrees() < 90 ? 0 : settled.getOrDefault(of, 0)));
 		}
 
 		Vec3 middle = landing(Vec3.atCenterOf(cut.above(tree.height / 2)).subtract(0, 1, 0), pivot, axis);
@@ -543,6 +571,99 @@ public final class Felling {
 			arc.add(BlockPos.containing(pivot.add(turning)));
 		}
 		return arc;
+	}
+
+	/**
+	 * How far over each round of the trunk is drawn turning, by the height it stood at. What lies on
+	 * the ground goes the whole way; what is stopped or breaks stays leaning in one piece, every round
+	 * of it at the lean where the first of them met something.
+	 */
+	private static TreeMap<Integer, Double> leans(Set<BlockPos> trunk, Set<BlockPos> laid, Map<BlockPos, Reach> reaches) {
+		TreeMap<Integer, Double> leans = new TreeMap<>();
+		Set<Integer> held = new HashSet<>();
+		for (BlockPos log : trunk) {
+			double lean = reaches.get(log).degrees();
+			leans.merge(log.getY(), lean, Math::min);
+			if (lean < 90 || !laid.contains(log)) held.add(log.getY());
+		}
+		for (int y : leans.keySet()) if (held.contains(y) && held.contains(y - 1)) leans.put(y, Math.min(leans.get(y), leans.get(y - 1)));
+		for (int y : leans.descendingKeySet()) if (held.contains(y) && held.contains(y + 1)) leans.put(y, Math.min(leans.get(y), leans.get(y + 1)));
+		return leans;
+	}
+
+	/** What of the block here stops a falling tree: nothing of what it pushes aside, nor of another tree's crown. */
+	private static VoxelShape solid(ServerLevel level, BlockPos at) {
+		if (!level.hasChunkAt(at)) return Shapes.empty();
+		BlockState there = level.getBlockState(at);
+		return there.canBeReplaced() || leaf(there) ? Shapes.empty() : there.getCollisionShape(level, at);
+	}
+
+	/** How far in from a piece's edges it is felt for, so that one sliding past a block's face is not stopped by it. */
+	private static final double GIVE = 0.1;
+
+	/**
+	 * How far a piece comes down by itself before it meets something solid. The trunk is then held
+	 * together ({@link #leans}) and its crown goes no further than the trunk beside it, so on a hillside
+	 * the tree is left leaning, while on level ground the trunk lies flat and only the crown under it is
+	 * held where it touches.
+	 */
+	static Reach reach(BlockPos pos, Vec3 pivot, Vec3 away, Function<BlockPos, VoxelShape> solid) {
+		Vec3 from = Vec3.atCenterOf(pos).subtract(0, 1, 0).subtract(pivot);
+		if (meets(from, 0, pivot, away, solid)) return new Reach(false, 0);
+		// A fifth of a block between one look and the next, so no corner is cut by more than the give.
+		int steps = (int) Math.ceil((from.length() + 1) * Math.PI / 2 * 5);
+		double clear = 0;
+		for (int step = 1; step <= steps; step++) {
+			double angle = 90.0 * step / steps;
+			if (!meets(from, angle, pivot, away, solid)) {
+				clear = angle;
+				continue;
+			}
+			double met = angle;
+			for (int closer = 0; closer < 5; closer++) {
+				double middle = (clear + met) / 2;
+				if (meets(from, middle, pivot, away, solid)) met = middle;
+				else clear = middle;
+			}
+			return new Reach(true, clear);
+		}
+		return Reach.WHOLE;
+	}
+
+	/** Whether a piece whose middle stands {@code from} the pivot is in anything solid, turned this far over. */
+	private static boolean meets(Vec3 from, double degrees, Vec3 pivot, Vec3 away, Function<BlockPos, VoxelShape> solid) {
+		double cos = Math.cos(Math.toRadians(degrees));
+		double sin = Math.sin(Math.toRadians(degrees));
+		double out = from.dot(away);
+		double half = 0.5 - GIVE;
+		// Where its middle has got to, and how far the turned square reaches from there, up and along alike.
+		Vec3 middle = pivot.add(from.x - away.x * out, from.y * cos - out * sin, from.z - away.z * out).add(away.scale(out * cos + from.y * sin));
+		double reach = half * (cos + sin);
+		boolean alongX = away.x != 0;
+		double along = alongX ? middle.x : middle.z;
+		double aside = alongX ? middle.z : middle.x;
+		int way = alongX ? (int) away.x : (int) away.z;
+		int side = Mth.floor(aside);
+		for (int a = Mth.floor(along - reach); a <= Mth.floor(along + reach); a++) for (int y = Mth.floor(middle.y - reach); y <= Mth.floor(middle.y + reach); y++) {
+			VoxelShape shape = solid.apply(alongX ? new BlockPos(a, y, side) : new BlockPos(side, y, a));
+			if (shape.isEmpty()) continue;
+			for (AABB box : shape.toAabbs()) {
+				double least = (alongX ? box.minZ : box.minX) + side;
+				double most = (alongX ? box.maxZ : box.maxX) + side;
+				if (aside + half <= least || aside - half >= most) continue;
+				double boxHalf = (alongX ? box.getXsize() : box.getZsize()) / 2;
+				double boxTall = box.getYsize() / 2;
+				double dx = (along - a - (alongX ? box.minX : box.minZ) - boxHalf) * way;
+				double dy = middle.y - y - box.minY - boxTall;
+				// Two flat shapes are apart only if they are apart along an edge of one or the other.
+				if (Math.abs(dx) < reach + boxHalf && Math.abs(dy) < reach + boxTall
+						&& Math.abs(dx * cos - dy * sin) < half + boxHalf * cos + boxTall * sin
+						&& Math.abs(dx * sin + dy * cos) < half + boxHalf * sin + boxTall * cos) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -906,12 +1027,14 @@ public final class Felling {
 	/** Tells the clients the next step of the fall, as its tick comes: the drop, the turn, the settling. */
 	private static void advance(Fall fall, long now) {
 		if (fall.stage == Stage.SHOWN && fall.dropsAt <= now) {
-			for (Piece piece : fall.drawing) lower(piece.display(), 1, DROP);
+			for (Piece piece : fall.drawing) if (piece.falls().drops()) lower(piece.display(), 1, DROP);
 			fall.stage = Stage.DROPPING;
 		}
 		if (fall.stage == Stage.DROPPING && fall.turnsAt <= now) {
 			for (Piece piece : fall.drawing) {
-				PandoricalApi.displaySpins().spin(piece.display(), piece.about(), fall.axis, 90F / fall.turnTicks, fall.turnTicks);
+				// As fast as the rest of the tree, and to a whole number of ticks, so it is held just where it meets something.
+				int ticks = (int) Math.ceil(piece.falls().degrees() * fall.turnTicks / 90);
+				if (ticks > 0) PandoricalApi.displaySpins().spin(piece.display(), piece.about(), fall.axis, (float) (piece.falls().degrees() / ticks), ticks);
 			}
 			fall.stage = Stage.TURNING;
 		}

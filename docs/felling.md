@@ -28,4 +28,6 @@ Cut it higher up and only what is above the cut falls; the rest stays as a stump
 
 **Never into anybody's glue.** A tree any of whose blocks, or any place it would land, is glued against you with [Kragle](https://github.com/fatlard1993/kragle), or held by anything else that answers Pandorical's work rights, does not fall; you are told why. Nor does one reaching into land that is not loaded.
 
+As it falls, it stops where it hits: a trunk coming down on a hillside is left leaning on it for a moment before it breaks up, and the crown is held by the ground instead of sinking through.
+
 The fall is drawn by Pandorical on the clients that can draw it. Where nobody near can, the tree comes down at once, lying where it would have landed. Logs and leaves only lie down in open places, air or grass, flowers and snow they knock aside, never water; one that meets anything else drops there instead.

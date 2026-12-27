@@ -18,6 +18,7 @@
 			"justfatlard.better_trees.gametest.FallingTreesBruiseTheirNeighbours",
 			"justfatlard.better_trees.gametest.SeedsWaitToBeLeft",
 			"justfatlard.better_trees.gametest.FallingTreesAreDrawnWhole",
+			"justfatlard.better_trees.gametest.FallingTreesStopAtTheGround",
 			"justfatlard.better_trees.gametest.FallenLeafStairsTurnWithTheTree",
 			"justfatlard.better_trees.gametest.FallingTreesAreSeenFromAfar",
 			"justfatlard.better_trees.gametest.FallingLeavesKeepTheirColour",
