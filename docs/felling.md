@@ -12,6 +12,8 @@ Cut it higher up and only what is above the cut falls; the rest stays as a stump
 
 **It does not fall cleanly through a forest.** Coming down through another tree's crown, it breaks some of it: about one leaf in three that it sweeps through, and one in two where it comes to rest on them, each dropping what decay would have dropped. Only natural leaves: a hedge somebody planted is left alone, and so is every log, which holds its own tree up.
 
+**It takes smaller trees down with it.** A tree three times the weight of one in its way, or more, goes straight through it: the small one breaks as it is struck, drops everything it is made of, and the big one lies down where it stood. One closer to its own size stands, and stops it or snaps it there. A small tree with anything built on it stands too, and so does one glued against you.
+
 **You hear how big it was.** A birch cracks and rustles. A giant booms, and is heard from much further off, and the more that breaks, of it and of what it lands on, the more cracking goes with it.
 
 **Mind the bees.** A bee nest falls with its tree. Felling it shakes the bees out as breaking the nest would: they come for you unless the nest is smoked with a campfire under it, and the bees flying round it join in. The nest comes down with the wood it hangs on and lies where it lands, empty until its bees find it again. It is crushed where the tree comes down on it: driven into the ground, landing where something already is, or on a branch that breaks away.
@@ -27,7 +29,7 @@ Cut it higher up and only what is above the cut falls; the rest stays as a stump
 **Only trees.** It has to look like nothing else before it falls, because a felled log cabin cannot be put back:
 
 - a crown of natural leaves, which nobody can place, so a pillar of logs is chopped like any log, and so is a tree somebody has hedged with leaves of their own;
-- nothing built against its logs: a plank, a fence, a torch, a sign or a stone, a treehouse floor or a cabin wall leaves the tree to be chopped by hand. So does a beehive somebody hung there, or a creaking heart, which would be left hanging in the air. The ground and what grows on it are no build: a tree on a hillside, in sand or snow, or with flowers, saplings or mushrooms at its foot falls like any other;
+- nothing built against its logs: a plank, a fence, a torch, a sign or a stone, a treehouse floor or a cabin wall leaves the tree to be chopped by hand. So does a beehive somebody hung there, or a creaking heart, which would be left hanging in the air. The ground and what grows on it are no build: a tree on a hillside, in sand or snow, or with ferns, flowers, saplings, crops or mushrooms at its foot falls like any other;
 - only the logs of its own species, joined to the one you cut and no lower than it, and only its own share of the leaves. Where its crown runs into a neighbour's of the same kind, as it does all through a dense forest, each leaf goes with whichever trunk is nearer, so the crowns part along the seam between them and the neighbour keeps a whole crown of its own.
 
 **Never into anybody's glue.** A tree any of whose blocks, or any place it would land, is glued against you with [Kragle](https://github.com/fatlard1993/kragle), or held by anything else that answers Pandorical's work rights, does not fall; you are told why. Nor does one reaching into land that is not loaded.

@@ -118,6 +118,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * only where the player's work rights reach: a hedge somebody planted is left alone, and so is every
  * log, which holds its own tree up.
  *
+ * <p><b>Smaller trees.</b> One it comes down through that weighs a third of it or less is smashed as the
+ * fall reaches it: see {@link Smashing}.
+ *
  * <p><b>A bee nest.</b> Felling disturbs one as breaking it would: its bees pour out at the cut and
  * go for the player unless it is smoked, and the bees round it are angered. The nest falls with the
  * wood it hangs on, as it hung, lowered as a leaf is, and is set down empty where it lands. It is
@@ -231,11 +234,14 @@ public final class Felling {
 		final BlockState sound;
 		final List<Blow> blows;
 		final UUID chopper;
+		final List<Smash> smashes;
 		final Crash crash;
+		final boolean dropping;
 		Stage stage = Stage.SHOWN;
 
 		Fall(ServerLevel level, List<Piece> drawing, Vector3f axis, int turnTicks, long now, List<Lay> lays,
-				List<Drop> drops, List<BlockPos> bruised, Vec3 middle, Vec3 spread, BlockState sound, List<Blow> blows, UUID chopper, Crash crash) {
+				List<Drop> drops, List<BlockPos> bruised, Vec3 middle, Vec3 spread, BlockState sound, List<Blow> blows, UUID chopper,
+				List<Smash> smashes, Crash crash, boolean dropping) {
 			this.level = level;
 			this.drawing = drawing;
 			this.axis = axis;
@@ -255,7 +261,9 @@ public final class Felling {
 			this.sound = sound;
 			this.blows = blows;
 			this.chopper = chopper;
+			this.smashes = smashes;
 			this.crash = crash;
+			this.dropping = dropping;
 		}
 	}
 
@@ -376,7 +384,14 @@ public final class Felling {
 			if (mayBreak(level, player, web, level.getBlockState(web))) webs.add(web);
 		}
 
-		Landing landing = new Landing(level, tree, cut, webs);
+		// A quarter turn takes longer the taller the tree, as one falling does.
+		int ticks = Math.clamp(Math.round(8 * Math.sqrt(tree.height)), 14, 40);
+		// The smaller trees it comes down through. They are standing yet, but will not be there to land on.
+		List<Smash> smashes = Smashing.of(level, tree, cut, turned, trunk, pivot, axis, ticks, (at, state) -> mayBreak(level, player, at, state));
+		Set<BlockPos> gone = new HashSet<>(webs);
+		for (Smash smash : smashes) gone.addAll(smash.blocks.keySet());
+
+		Landing landing = new Landing(level, tree, cut, gone);
 		Map<BlockPos, Integer> settled = new HashMap<>();
 		List<Drop> drops = new ArrayList<>();
 		List<Lay> lays = new ArrayList<>();
@@ -414,7 +429,7 @@ public final class Felling {
 		Map<BlockPos, BlockPos> resting = new HashMap<>();
 		for (BlockPos log : branchLogs) {
 			BlockPos rest = turned.get(log).below(nearest(sinks, along(turned.get(log), cut, toward)));
-			if (!landing.clear(rest) || struck(level, tree, cut, webs, log, pivot, axis) || snapsByChance && level.getRandom().nextInt(SNAPS) == 0) continue;
+			if (!landing.clear(rest) || struck(level, tree, cut, gone, log, pivot, axis) || snapsByChance && level.getRandom().nextInt(SNAPS) == 0) continue;
 			landing.claim(rest);
 			resting.put(log, rest);
 		}
@@ -459,7 +474,7 @@ public final class Felling {
 			BlockPos rest = at.below(sink);
 			// Wood crushes a flower or a crop where it lands. A leaf is not heavy enough, and breaks on it.
 			BlockState onto = level.getBlockState(rest);
-			if (!landing.clear(rest) || Tree.plant(onto) && !onto.canBeReplaced()) {
+			if (!landing.clear(rest) || Tree.plant(onto) && !onto.canBeReplaced() && !gone.contains(rest)) {
 				addDrop(drops, rest, stacks.get(leaf.getKey()));
 				continue;
 			}
@@ -486,7 +501,7 @@ public final class Felling {
 		Map<BlockPos, VoxelShape> met = new HashMap<>();
 		if (!displays.isEmpty()) {
 			Function<BlockPos, VoxelShape> solid = at -> met.computeIfAbsent(at,
-				there -> there.equals(cut) || tree.has(there) || webs.contains(there) ? Shapes.empty() : solid(level, there));
+				there -> there.equals(cut) || tree.has(there) || gone.contains(there) ? Shapes.empty() : solid(level, there));
 			for (BlockPos log : trunk) reaches.put(log, reach(log, pivot, away, solid));
 			TreeMap<Integer, Double> leans = leans(trunk, laidTrunk, reaches);
 			for (Display.BlockDisplay display : displays) {
@@ -525,13 +540,12 @@ public final class Felling {
 		Vec3 middle = landing(Vec3.atCenterOf(cut.above(tree.height / 2)).subtract(0, 1, 0), pivot, axis);
 		Vec3 spread = new Vec3(Math.max(1, Math.abs(away.x) * tree.height / 2.0), 0.5,
 			Math.max(1, Math.abs(away.z) * tree.height / 2.0));
-		// A quarter turn takes longer the taller the tree, as one falling does.
-		int ticks = Math.clamp(Math.round(8 * Math.sqrt(tree.height)), 14, 40);
 		long whole = lays.stream().filter(lay -> lay.state().is(BlockTags.LOGS)).count();
 		double broken = tree.logs.size() - whole + Tree.LEAF_WEIGHS * bruised.size();
+		for (Smash smash : smashes) broken += smash.weight;
 		Fall fall = new Fall(level, drawing, new Vector3f((float) axis.x, (float) axis.y, (float) axis.z), ticks,
-			level.getServer().getTickCount(), lays, drops, bruised, middle, spread, cutState, blows, player.getUUID(),
-			Crash.of(tree.weight(), broken));
+			level.getServer().getTickCount(), lays, drops, bruised, middle, spread, cutState, blows, player.getUUID(), smashes,
+			Crash.of(tree.weight(), broken), dropping);
 		if (drawing.isEmpty()) {
 			land(fall);
 			return;
@@ -582,9 +596,9 @@ public final class Felling {
 	 * place it passes through between dropping onto the stump and lying. Looked at often enough along
 	 * its arc that nothing a block wide is stepped over.
 	 */
-	private static boolean struck(ServerLevel level, Tree tree, BlockPos cut, Set<BlockPos> webs, BlockPos log, Vec3 pivot, Vec3 axis) {
+	private static boolean struck(ServerLevel level, Tree tree, BlockPos cut, Set<BlockPos> gone, BlockPos log, Vec3 pivot, Vec3 axis) {
 		for (BlockPos at : arc(log, pivot, axis)) {
-			if (at.equals(cut) || tree.has(at) || webs.contains(at)) continue;
+			if (at.equals(cut) || tree.has(at) || gone.contains(at)) continue;
 			if (!level.hasChunkAt(at) || !open(level, at)) return true;
 		}
 		return false;
@@ -594,7 +608,7 @@ public final class Felling {
 	 * The places a block of the tree passes through between dropping onto the stump and lying, looked
 	 * at often enough along its arc that nothing a block wide is stepped over.
 	 */
-	private static List<BlockPos> arc(BlockPos pos, Vec3 pivot, Vec3 axis) {
+	static List<BlockPos> arc(BlockPos pos, Vec3 pivot, Vec3 axis) {
 		Vec3 from = Vec3.atCenterOf(pos).subtract(0, 1, 0).subtract(pivot);
 		int steps = Math.max(2, (int) Math.ceil(from.length() * Math.PI / 2));
 		List<BlockPos> arc = new ArrayList<>(steps);
@@ -954,20 +968,21 @@ public final class Felling {
 		private final ServerLevel level;
 		private final Tree tree;
 		private final BlockPos cut;
-		private final Set<BlockPos> webs;
+		/** What stands there now and will be gone by then: its cobwebs, and the trees it smashes. */
+		private final Set<BlockPos> gone;
 		private final Set<BlockPos> taken = new HashSet<>();
 
-		Landing(ServerLevel level, Tree tree, BlockPos cut, Set<BlockPos> webs) {
+		Landing(ServerLevel level, Tree tree, BlockPos cut, Set<BlockPos> gone) {
 			this.level = level;
 			this.tree = tree;
 			this.cut = cut;
-			this.webs = webs;
+			this.gone = gone;
 		}
 
 		/** Whether something may come to rest here: open now, or the tree's own place, and not landed in. */
 		boolean clear(BlockPos at) {
 			if (taken.contains(at) || level.isOutsideBuildHeight(at) || !level.hasChunkAt(at)) return false;
-			return tree.has(at) || at.equals(cut) || webs.contains(at) || open(level, at);
+			return tree.has(at) || at.equals(cut) || gone.contains(at) || open(level, at);
 		}
 
 		void claim(BlockPos at) {
@@ -991,7 +1006,7 @@ public final class Felling {
 	}
 
 	/** Whether a fallen block may be set down here: open air, something a placed block would push aside, or a plant it crushes, but no water. */
-	private static boolean open(ServerLevel level, BlockPos at) {
+	static boolean open(ServerLevel level, BlockPos at) {
 		BlockState there = level.getBlockState(at);
 		return (there.canBeReplaced() || Tree.plant(there)) && there.getFluidState().isEmpty();
 	}
@@ -1158,6 +1173,30 @@ public final class Felling {
 			}
 			fall.stage = Stage.SETTLING;
 		}
+		for (Smash smash : fall.smashes) if (fall.turnsAt + smash.at <= now) smash(fall, smash);
+	}
+
+	/** A smaller tree goes down as the fall reaches it: what of it still stands as it was found breaks, and drops. */
+	private static void smash(Fall fall, Smash smash) {
+		if (smash.done) return;
+		smash.done = true;
+		ServerLevel level = fall.level;
+		ServerPlayer chopper = level.getServer().getPlayerList().getPlayer(fall.chopper);
+		int leaves = 0;
+		for (Map.Entry<BlockPos, BlockState> block : smash.blocks.entrySet()) {
+			BlockPos at = block.getKey();
+			if (!level.hasChunkAt(at)) continue;
+			BlockState there = level.getBlockState(at);
+			if (!there.is(block.getValue().getBlock())) continue;
+			if (chopper != null) disturb(level, chopper, at, there);
+			// Every log bursts, and one leaf in four: a whole crown of bursts is more than a client needs telling.
+			if (!leaf(there) || leaves++ % 4 == 0) {
+				level.destroyBlock(at, fall.dropping, chopper);
+				continue;
+			}
+			if (fall.dropping) Block.dropResources(there, level, at);
+			level.setBlock(at, there.getFluidState().createLegacyBlock(), Block.UPDATE_ALL);
+		}
 	}
 
 	/** Every tree still in the air comes down now. Never throws: it runs as the server stops. */
@@ -1177,6 +1216,7 @@ public final class Felling {
 
 	/** Whoever stands where the trunk comes down is hurt and left under it, or stepped out from under it where trees do no harm. */
 	private static void land(Fall fall) {
+		for (Smash smash : fall.smashes) smash(fall, smash);
 		if (hurts.get(fall.level.getServer()) && fall.level.getServer().isRunning()) {
 			hurt(fall);
 			setDown(fall);
