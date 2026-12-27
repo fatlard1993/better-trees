@@ -20,6 +20,7 @@
 			"justfatlard.better_trees.gametest.FallingTreesAreDrawnWhole",
 			"justfatlard.better_trees.gametest.FallingTreesStopAtTheGround",
 			"justfatlard.better_trees.gametest.ThickTrunksHoldTogether",
+			"justfatlard.better_trees.gametest.HeavyTreesFallWhereTheyLean",
 			"justfatlard.better_trees.gametest.TreesFallOnPeople",
 			"justfatlard.better_trees.gametest.FallenLeafStairsTurnWithTheTree",
 			"justfatlard.better_trees.gametest.FallingTreesAreSeenFromAfar",

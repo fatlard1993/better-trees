@@ -64,7 +64,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * Cut through the trunk and the whole tree comes down: it drops onto the stump by the height of the
- * cut, tips over away from you, square to the world's grid, and lies on the ground, its trunk as logs
+ * cut, tips over away from you, or toward its heavier side if that outweighs you ({@link #lean}), square
+ * to the world's grid, and lies on the ground, its trunk as logs
  * on their side, its crown as leaves on the side that did not strike the ground, its branches as
  * they grew, but for those broken off by what they struck.
  *
@@ -323,9 +324,10 @@ public final class Felling {
 		// A trunk of more than one log stands until the last of them at this height is cut, and says nothing.
 		if (!uncut(tree, cut).isEmpty()) return;
 
-		// Away from the player, square to the world's grid, so the trunk lies along a row of blocks.
+		// Away from the player and toward its heavier side, square to the world's grid, so the trunk lies along a row of blocks.
 		Vec3 from = Vec3.atCenterOf(cut).subtract(player.getEyePosition());
 		if (from.x * from.x + from.z * from.z < 1.0E-4) from = player.getLookAngle();
+		from = new Vec3(from.x, 0, from.z).normalize().add(lean(tree, cut));
 		Direction nearest = Direction.getApproximateNearest(from.x, 0, from.z);
 		Direction toward = nearest.getAxis() == Direction.Axis.Y ? Direction.SOUTH : nearest;
 		Vec3 away = Vec3.atLowerCornerOf(toward.getUnitVec3i());
@@ -864,6 +866,39 @@ public final class Felling {
 
 	private static int eighthAt(Vec3 from) {
 		return (from.x > 0 ? 1 : 0) | (from.y > 0 ? 2 : 0) | (from.z > 0 ? 4 : 0);
+	}
+
+	/** What a leaf weighs beside a log. */
+	private static final double LEAF_WEIGHS = 0.15;
+
+	/**
+	 * Which way the tree would fall by itself, and how strongly: how many blocks its middle of weight
+	 * stands from the middle of its trunk. One block of it counts for as much as the push of the
+	 * cut, so an even tree falls away from whoever cut it, and one leaning further than that, back
+	 * over them.
+	 */
+	static Vec3 lean(Tree tree, BlockPos cut) {
+		Vec3 foot = Vec3.ZERO;
+		Set<BlockPos> trunk = trunk(tree, cut);
+		int feet = 0;
+		for (BlockPos log : trunk) {
+			if (log.getY() != cut.getY() + 1) continue;
+			foot = foot.add(log.getX(), 0, log.getZ());
+			feet++;
+		}
+		if (feet == 0) return Vec3.ZERO;
+		double weight = tree.logs.size() + LEAF_WEIGHS * tree.leaves.size();
+		double x = 0;
+		double z = 0;
+		for (BlockPos log : tree.logs.keySet()) {
+			x += log.getX() - foot.x / feet;
+			z += log.getZ() - foot.z / feet;
+		}
+		for (BlockPos leaf : tree.leaves.keySet()) {
+			x += LEAF_WEIGHS * (leaf.getX() - foot.x / feet);
+			z += LEAF_WEIGHS * (leaf.getZ() - foot.z / feet);
+		}
+		return new Vec3(x / weight, 0, z / weight);
 	}
 
 	/** How far along {@code toward} a position is from the cut, in blocks. */
