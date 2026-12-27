@@ -35,7 +35,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
@@ -232,10 +231,11 @@ public final class Felling {
 		final BlockState sound;
 		final List<Blow> blows;
 		final UUID chopper;
+		final Crash crash;
 		Stage stage = Stage.SHOWN;
 
 		Fall(ServerLevel level, List<Piece> drawing, Vector3f axis, int turnTicks, long now, List<Lay> lays,
-				List<Drop> drops, List<BlockPos> bruised, Vec3 middle, Vec3 spread, BlockState sound, List<Blow> blows, UUID chopper) {
+				List<Drop> drops, List<BlockPos> bruised, Vec3 middle, Vec3 spread, BlockState sound, List<Blow> blows, UUID chopper, Crash crash) {
 			this.level = level;
 			this.drawing = drawing;
 			this.axis = axis;
@@ -255,6 +255,7 @@ public final class Felling {
 			this.sound = sound;
 			this.blows = blows;
 			this.chopper = chopper;
+			this.crash = crash;
 		}
 	}
 
@@ -526,8 +527,11 @@ public final class Felling {
 			Math.max(1, Math.abs(away.z) * tree.height / 2.0));
 		// A quarter turn takes longer the taller the tree, as one falling does.
 		int ticks = Math.clamp(Math.round(8 * Math.sqrt(tree.height)), 14, 40);
+		long whole = lays.stream().filter(lay -> lay.state().is(BlockTags.LOGS)).count();
+		double broken = tree.logs.size() - whole + Tree.LEAF_WEIGHS * bruised.size();
 		Fall fall = new Fall(level, drawing, new Vector3f((float) axis.x, (float) axis.y, (float) axis.z), ticks,
-			level.getServer().getTickCount(), lays, drops, bruised, middle, spread, cutState, blows, player.getUUID());
+			level.getServer().getTickCount(), lays, drops, bruised, middle, spread, cutState, blows, player.getUUID(),
+			Crash.of(tree.weight(), broken));
 		if (drawing.isEmpty()) {
 			land(fall);
 			return;
@@ -870,9 +874,6 @@ public final class Felling {
 		return (from.x > 0 ? 1 : 0) | (from.y > 0 ? 2 : 0) | (from.z > 0 ? 4 : 0);
 	}
 
-	/** What a leaf weighs beside a log. */
-	private static final double LEAF_WEIGHS = 0.15;
-
 	/**
 	 * Which way the tree would fall by itself, and how strongly: how many blocks its middle of weight
 	 * stands from the middle of its trunk. One block of it counts for as much as the push of the
@@ -889,7 +890,7 @@ public final class Felling {
 			feet++;
 		}
 		if (feet == 0) return Vec3.ZERO;
-		double weight = tree.logs.size() + LEAF_WEIGHS * tree.leaves.size();
+		double weight = tree.weight();
 		double x = 0;
 		double z = 0;
 		for (BlockPos log : tree.logs.keySet()) {
@@ -897,8 +898,8 @@ public final class Felling {
 			z += log.getZ() - foot.z / feet;
 		}
 		for (BlockPos leaf : tree.leaves.keySet()) {
-			x += LEAF_WEIGHS * (leaf.getX() - foot.x / feet);
-			z += LEAF_WEIGHS * (leaf.getZ() - foot.z / feet);
+			x += Tree.LEAF_WEIGHS * (leaf.getX() - foot.x / feet);
+			z += Tree.LEAF_WEIGHS * (leaf.getZ() - foot.z / feet);
 		}
 		return new Vec3(x / weight, 0, z / weight);
 	}
@@ -1238,12 +1239,11 @@ public final class Felling {
 		}
 		Vec3 middle = fall.middle;
 		Vec3 spread = fall.spread;
-		// Its own wood breaking, loud and low: the sound of a lot of it hitting the ground at once.
-		fall.sound.getSounds(level).breakSound().ifPresent(sound ->
-			level.playSound(null, middle.x, middle.y, middle.z, sound, SoundSource.BLOCKS, 2.0F, 0.6F));
+		fall.crash.sound(level, middle, spread, fall.sound);
 		// One call, so one packet to each player, however long the trunk lies.
 		level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, fall.sound), middle.x, middle.y, middle.z,
-			60, spread.x, spread.y, spread.z, 0.1);
+			fall.crash.dust(), spread.x, spread.y, spread.z, 0.1);
+		lastCrash = fall.crash;
 	}
 
 	/** Sets a landed block down, or drops what it would have given if its place was taken while it fell. */
@@ -1300,6 +1300,9 @@ public final class Felling {
 	private static void popAll(ServerLevel level, Lay lay) {
 		for (ItemStack stack : lay.stacks()) Block.popResource(level, standing(level, lay.at()), stack);
 	}
+
+	/** For tests: what the last tree down sounded like. */
+	public static volatile Crash lastCrash;
 
 	/** For tests: the trees in the air now. */
 	public static int falling() {

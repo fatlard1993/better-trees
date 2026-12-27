@@ -81,6 +81,14 @@ public final class Tree {
 		this.height = height;
 	}
 
+	/** What a leaf weighs beside a log. */
+	static final double LEAF_WEIGHS = 0.15;
+
+	/** What it weighs, in logs. */
+	double weight() {
+		return logs.size() + LEAF_WEIGHS * leaves.size();
+	}
+
 	/** Whether a position is part of this tree (the cut log is not). */
 	public boolean has(BlockPos pos) {
 		return logs.containsKey(pos) || leaves.containsKey(pos) || nests.containsKey(pos);

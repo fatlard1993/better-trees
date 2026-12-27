@@ -12,6 +12,8 @@ Cut it higher up and only what is above the cut falls; the rest stays as a stump
 
 **It does not fall cleanly through a forest.** Coming down through another tree's crown, it breaks some of it: about one leaf in three that it sweeps through, and one in two where it comes to rest on them, each dropping what decay would have dropped. Only natural leaves: a hedge somebody planted is left alone, and so is every log, which holds its own tree up.
 
+**You hear how big it was.** A birch cracks and rustles. A giant booms, and is heard from much further off, and the more that breaks, of it and of what it lands on, the more cracking goes with it.
+
 **Mind the bees.** A bee nest falls with its tree. Felling it shakes the bees out as breaking the nest would: they come for you unless the nest is smoked with a campfire under it, and the bees flying round it join in. The nest comes down with the wood it hangs on and lies where it lands, empty until its bees find it again. It is crushed where the tree comes down on it: driven into the ground, landing where something already is, or on a branch that breaks away.
 
 **Stand clear.** A trunk hurts whoever it comes down on, player or mob, the way an anvil does: the further up the tree the log that hits you, the harder, and a tall tree's top kills. A helmet helps. Whoever lives through it is under the trunk, and suffocates if it is over their head until they dig out. Whoever cut the tree is held to have done it, and where players can't hurt each other neither can their trees. Operators can turn this off, and then anyone under the trunk is stepped to the nearest clear spot beside it.
