@@ -4,6 +4,15 @@
 		"Canopies that taper off instead of ending in a flat green cube, trees that come down whole when you cut through the trunk, trees that now and then grow far larger than they should, and saplings that plant themselves."
 	],
 	"versions": {
+		"1.3.10": [
+			"A falling tree stops where it hits: its trunk is left leaning on a hillside, and its crown is held by the ground, instead of swinging on through.",
+			"A thick trunk falls and breaks as one: it lies straight over a dip, and breaks right across where something is in its way.",
+			"A falling tree hurts whoever it lands on, player or mob, and buries them; a tall one kills.",
+			"A tree falls toward its heavier side as well as away from you, so a badly leaning one goes where it leans, whoever is standing there.",
+			"Any plant beside a tree lets it fall, crops and flowers on dirt slabs too, and a flower where the trunk lands is crushed instead of snapping it.",
+			"The bigger the tree and the more it breaks, the louder and deeper it lands, and a giant is heard from much further off.",
+			"A big tree smashes the smaller ones it falls on, and lies down where they stood."
+		],
 		"1.3.9": [
 			"Cobwebs come down with the tree they are strung to, and one on the trunk no longer keeps it standing.",
 			"A felled tree no longer comes down on somebody and shuts them in the trunk: they are stepped clear."
