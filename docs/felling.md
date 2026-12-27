@@ -14,7 +14,13 @@ Cut it higher up and only what is above the cut falls; the rest stays as a stump
 
 **It takes smaller trees down with it.** A tree three times the weight of one in its way, or more, goes straight through it: the small one breaks as it is struck, drops everything it is made of, and the big one lies down where it stood. One closer to its own size stands, and stops it or snaps it there. A small tree with anything built on it stands too, and so does one glued against you.
 
-**You hear how big it was.** A birch cracks and rustles. A giant booms, and is heard from much further off, and the more that breaks, of it and of what it lands on, the more cracking goes with it.
+**You hear how big it was, and what it hit.** It creaks all the way down, longer and deeper the bigger it is, and a giant is heard from much further off. How it starts goes by its size: a small tree like a birch snaps, a middling one tears, a big one like a dark oak gives two dry cracks, and a giant groans. How it lands goes by what is under it:
+
+- through a smaller tree, or broken up by what it struck: splintering, with bits coming down after;
+- on stone, planks or anything else that takes a pickaxe or an axe: a wooden crash, with more cracking the more of it breaks;
+- on soft ground, earth or sand or snow: a light tree's branches arrive first, then its trunk, then leaves settling; a heavy one lands in one deep blow with a small bounce.
+
+The creak and the landings are Pandorical's to play. Without it on your side you hear only the tree's own wood snapping as a small one goes over, or breaking on hard ground.
 
 **Mind the bees.** A bee nest falls with its tree. Felling it shakes the bees out as breaking the nest would: they come for you unless the nest is smoked with a campfire under it, and the bees flying round it join in. The nest comes down with the wood it hangs on and lies where it lands, empty until its bees find it again. It is crushed where the tree comes down on it: driven into the ground, landing where something already is, or on a branch that breaks away.
 

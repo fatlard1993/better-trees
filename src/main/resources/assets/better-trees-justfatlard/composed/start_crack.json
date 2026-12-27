@@ -1,0 +1,42 @@
+{
+  "sound": "minecraft:entity.zombie.break_wooden_door",
+  "layers": [
+    {
+      "sound": "minecraft:entity.zombie.break_wooden_door",
+      "volume": 0.32,
+      "pitch": 1.35,
+      "treble": 0.55,
+      "bass": 0.8,
+      "length": 0.25,
+      "release": 0.15
+    },
+    {
+      "sound": "minecraft:block.mangrove_roots.break",
+      "volume": 0.8,
+      "pitch": 1.25,
+      "treble": 0.7,
+      "length": 0.35,
+      "release": 0.2
+    },
+    {
+      "sound": "minecraft:entity.zombie.break_wooden_door",
+      "volume": 0.42,
+      "pitch": 1.1,
+      "delay": 7,
+      "treble": 0.5,
+      "bass": 0.9,
+      "length": 0.3,
+      "release": 0.2
+    },
+    {
+      "sound": "minecraft:block.mangrove_roots.break",
+      "volume": 0.9,
+      "pitch": 1,
+      "delay": 7,
+      "treble": 0.7,
+      "length": 0.5,
+      "release": 0.3
+    }
+  ],
+  "subtitle": "subtitles.better-trees-justfatlard.creak"
+}

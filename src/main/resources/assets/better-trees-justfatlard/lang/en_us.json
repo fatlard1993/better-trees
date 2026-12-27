@@ -16,5 +16,7 @@
   "block.better-trees-justfatlard.red_mushroom_cap_stairs": "Red Mushroom Block",
   "block.better-trees-justfatlard.brown_mushroom_cap_stairs": "Brown Mushroom Block",
   "block.better-trees-justfatlard.nether_wart_cap_stairs": "Nether Wart Block",
-  "block.better-trees-justfatlard.warped_wart_cap_stairs": "Warped Wart Block"
+  "block.better-trees-justfatlard.warped_wart_cap_stairs": "Warped Wart Block",
+  "subtitles.better-trees-justfatlard.creak": "Tree creaks as it falls",
+  "subtitles.better-trees-justfatlard.thud": "Tree crashes down"
 }

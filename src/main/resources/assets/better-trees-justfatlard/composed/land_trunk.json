@@ -1,0 +1,75 @@
+{
+  "sound": "minecraft:block.azalea_leaves.break",
+  "layers": [
+    {
+      "sound": "minecraft:block.azalea_leaves.break",
+      "volume": 0.49,
+      "pitch": 0.88,
+      "treble": 0.8
+    },
+    {
+      "sound": "minecraft:block.sweet_berry_bush.break",
+      "volume": 0.2,
+      "pitch": 0.97,
+      "delay": 3,
+      "treble": 0.8
+    },
+    {
+      "sound": "minecraft:block.azalea_leaves.break",
+      "volume": 0.38,
+      "pitch": 1.05,
+      "delay": 6,
+      "treble": 0.8
+    },
+    {
+      "sound": "minecraft:entity.horse.land",
+      "volume": 0.95,
+      "pitch": 0.55,
+      "delay": 2,
+      "treble": 0.2
+    },
+    {
+      "sound": "minecraft:block.packed_mud.break",
+      "volume": 0.52,
+      "pitch": 0.55,
+      "delay": 2,
+      "treble": 0.2
+    },
+    {
+      "sound": "minecraft:block.nether_wood.fall",
+      "volume": 0.85,
+      "pitch": 0.55,
+      "delay": 2,
+      "treble": 0.5
+    },
+    {
+      "sound": "minecraft:block.nether_wood.fall",
+      "volume": 0.8,
+      "pitch": 0.55,
+      "delay": 2,
+      "treble": 0.5
+    },
+    {
+      "sound": "minecraft:block.wood.break",
+      "volume": 0.75,
+      "pitch": 0.6,
+      "delay": 2,
+      "treble": 0.5
+    },
+    {
+      "sound": "minecraft:block.nether_wood.fall",
+      "volume": 0.75,
+      "pitch": 0.68,
+      "delay": 8,
+      "treble": 0.5
+    },
+    {
+      "sound": "minecraft:entity.horse.land",
+      "volume": 0.22,
+      "pitch": 0.7,
+      "delay": 8,
+      "treble": 0.2
+    }
+  ],
+  "subtitle": "subtitles.better-trees-justfatlard.thud"
+}

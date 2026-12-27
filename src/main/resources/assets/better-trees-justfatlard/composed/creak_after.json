@@ -1,0 +1,34 @@
+{
+  "sound": "minecraft:block.barrel.open",
+  "pitch": [
+    0.66,
+    0.74
+  ],
+  "layers": [
+    {
+      "sound": "minecraft:block.barrel.open",
+      "volume": 0.8,
+      "pitch": 1,
+      "delay": 6,
+      "treble": 0.6,
+      "attack": 0.25
+    },
+    {
+      "sound": "minecraft:block.chest.open",
+      "volume": 0.48,
+      "pitch": 0.62,
+      "delay": 8,
+      "treble": 0.6,
+      "attack": 0.25
+    },
+    {
+      "sound": "minecraft:block.wooden_door.open",
+      "volume": 0.48,
+      "pitch": 0.55,
+      "delay": 11,
+      "treble": 0.6,
+      "attack": 0.25
+    }
+  ],
+  "subtitle": "subtitles.better-trees-justfatlard.creak"
+}

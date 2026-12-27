@@ -1,13 +1,16 @@
 package justfatlard.better_trees.gametest;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import justfatlard.better_trees.felling.Crash;
+import justfatlard.better_trees.felling.Creak;
 import justfatlard.better_trees.felling.Felling;
 import justfatlard.pandorical.gametest.Smoke;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -50,9 +53,11 @@ public final class BigTreesSmashSmallOnes implements FabricClientGameTest {
 			});
 			fell(session, even, 1);
 			Crash quiet = Felling.lastCrash;
+			Creak brief = Felling.lastCreak;
 			session.onServer(server -> check(logs(server.overworld(), neighbour) == 5, "a birch brought down an oak of its own size"));
 			fell(session, giant, 2);
 			Crash loud = Felling.lastCrash;
+			Creak drawnOut = Felling.lastCreak;
 			session.onServer(server -> {
 				ServerLevel level = server.overworld();
 				check(logs(level, small) == 0, logs(level, small) + " logs of the small oak still stand under the giant");
@@ -66,11 +71,36 @@ public final class BigTreesSmashSmallOnes implements FabricClientGameTest {
 			check(quiet != null && loud != null, "nothing was heard of a tree landing");
 			check(loud.volume() > quiet.volume() * 1.5F && loud.pitch() < quiet.pitch() && loud.thud() && !quiet.thud(),
 				"a giant lands like " + loud + ", and a birch like " + quiet);
+			check(brief != null && drawnOut != null, "nothing was heard of a tree going over");
+			check(drawnOut.pitch() < brief.pitch() && drawnOut.volume() > brief.volume() && drawnOut.reach() > brief.reach(),
+				"a giant goes over like " + drawnOut + ", and a birch like " + brief);
+			check(loud.end() == Crash.End.SPLINTERS, "a giant through another tree lands like " + loud);
 			System.out.println("[better-trees test] PASSED BigTreesSmashSmallOnes");
 		});
 	}
 
-	private static void fell(Smoke.Session session, BlockPos foot, int thick) {
+	/** The client has it as a composed sound, of sounds the game has. */
+	static void composed(ClientGameTestContext context, String name) {
+		// Pandorical's client classes are not on this test's compile path, so it is asked by name.
+		Object sound = context.computeOnClient(client -> call("justfatlard.pandorical.client.ambience.Strands", null, "composed",
+			Identifier.fromNamespaceAndPath("better-trees-justfatlard", name)));
+		check(sound != null, "the " + name + " was not loaded as a composed sound");
+		for (Object of : (List<?>) context.computeOnClient(client -> call(sound.getClass().getName(), sound, "sounds"))) {
+			check(context.computeOnClient(client -> client.getSoundManager().getSoundEvent((Identifier) of)) != null,
+				"the " + name + " names " + of + ", which the game has no sound for");
+		}
+	}
+
+	static Object call(String type, Object on, String method, Object... args) {
+		try {
+			for (var each : Class.forName(type).getMethods()) if (each.getName().equals(method) && each.getParameterCount() == args.length) return each.invoke(on, args);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError("could not ask Pandorical for its sounds", e);
+		}
+		throw new AssertionError(type + " has no " + method);
+	}
+
+	static void fell(Smoke.Session session, BlockPos foot, int thick) {
 		session.onServer(server -> {
 			session.player().teleportTo(foot.getX() - 2.5, foot.getY(), foot.getZ() + 0.5);
 			session.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_AXE));
@@ -94,7 +124,7 @@ public final class BigTreesSmashSmallOnes implements FabricClientGameTest {
 		return logs;
 	}
 
-	private static void tree(ServerLevel level, BlockPos foot, int tall, int thick, Block log, Block leaves) {
+	static void tree(ServerLevel level, BlockPos foot, int tall, int thick, Block log, Block leaves) {
 		for (int up = 0; up < tall; up++) for (int x = 0; x < thick; x++) for (int z = 0; z < thick; z++) level.setBlockAndUpdate(foot.offset(x, up, z), log.defaultBlockState());
 		for (int up = tall - 2; up <= tall; up++) for (int x = -1; x <= thick; x++) for (int z = -1; z <= thick; z++) {
 			BlockPos at = foot.offset(x, up, z);

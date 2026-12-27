@@ -1,0 +1,86 @@
+{
+  "sound": "minecraft:block.azalea_leaves.break",
+  "layers": [
+    {
+      "sound": "minecraft:block.azalea_leaves.break",
+      "volume": 0.49,
+      "pitch": 0.88,
+      "treble": 0.8
+    },
+    {
+      "sound": "minecraft:block.sweet_berry_bush.break",
+      "volume": 0.2,
+      "pitch": 0.97,
+      "delay": 3,
+      "treble": 0.8
+    },
+    {
+      "sound": "minecraft:entity.zombie.break_wooden_door",
+      "volume": 0.34,
+      "pitch": 0.75,
+      "delay": 2,
+      "treble": 0.4,
+      "bass": 0.9,
+      "length": 0.9,
+      "release": 0.6
+    },
+    {
+      "sound": "minecraft:block.mangrove_roots.break",
+      "volume": 0.75,
+      "pitch": 0.85,
+      "delay": 2,
+      "treble": 0.8
+    },
+    {
+      "sound": "minecraft:block.stem.break",
+      "volume": 0.68,
+      "pitch": 0.7,
+      "delay": 2,
+      "treble": 0.6
+    },
+    {
+      "sound": "minecraft:entity.horse.land",
+      "volume": 0.34,
+      "pitch": 0.7,
+      "delay": 2,
+      "treble": 0.25
+    },
+    {
+      "sound": "minecraft:block.bamboo.break",
+      "volume": 0.41,
+      "pitch": 1.17,
+      "delay": 6,
+      "treble": 0.7,
+      "length": 0.35,
+      "release": 0.2
+    },
+    {
+      "sound": "minecraft:block.mangrove_roots.break",
+      "volume": 0.35,
+      "pitch": 1.32,
+      "delay": 9,
+      "treble": 0.7,
+      "length": 0.35,
+      "release": 0.2
+    },
+    {
+      "sound": "minecraft:block.bamboo.break",
+      "volume": 0.29,
+      "pitch": 1.46,
+      "delay": 13,
+      "treble": 0.7,
+      "length": 0.35,
+      "release": 0.2
+    },
+    {
+      "sound": "minecraft:block.mangrove_roots.break",
+      "volume": 0.23,
+      "pitch": 1.61,
+      "delay": 16,
+      "treble": 0.7,
+      "length": 0.35,
+      "release": 0.2
+    }
+  ],
+  "subtitle": "subtitles.better-trees-justfatlard.thud"
+}

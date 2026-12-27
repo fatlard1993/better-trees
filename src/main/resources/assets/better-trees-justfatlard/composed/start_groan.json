@@ -1,0 +1,21 @@
+{
+  "sound": "minecraft:block.fence_gate.open",
+  "layers": [
+    {
+      "sound": "minecraft:block.fence_gate.open",
+      "volume": 0.8,
+      "pitch": 0.42,
+      "treble": 0.6,
+      "attack": 0.25
+    },
+    {
+      "sound": "minecraft:block.barrel.open",
+      "volume": 0.55,
+      "pitch": 0.5,
+      "delay": 1,
+      "treble": 0.5,
+      "attack": 0.35
+    }
+  ],
+  "subtitle": "subtitles.better-trees-justfatlard.creak"
+}

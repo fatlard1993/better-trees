@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 import org.joml.Vector3f;
 import org.slf4j.Logger;
@@ -236,12 +237,16 @@ public final class Felling {
 		final UUID chopper;
 		final List<Smash> smashes;
 		final Crash crash;
+		final Creak creak;
+		final Vec3 cut;
 		final boolean dropping;
 		Stage stage = Stage.SHOWN;
+		int snapped;
+		boolean heard;
 
 		Fall(ServerLevel level, List<Piece> drawing, Vector3f axis, int turnTicks, long now, List<Lay> lays,
 				List<Drop> drops, List<BlockPos> bruised, Vec3 middle, Vec3 spread, BlockState sound, List<Blow> blows, UUID chopper,
-				List<Smash> smashes, Crash crash, boolean dropping) {
+				List<Smash> smashes, Crash crash, Creak creak, Vec3 cut, boolean dropping) {
 			this.level = level;
 			this.drawing = drawing;
 			this.axis = axis;
@@ -263,6 +268,8 @@ public final class Felling {
 			this.chopper = chopper;
 			this.smashes = smashes;
 			this.crash = crash;
+			this.creak = creak;
+			this.cut = cut;
 			this.dropping = dropping;
 		}
 	}
@@ -543,14 +550,29 @@ public final class Felling {
 		long whole = lays.stream().filter(lay -> lay.state().is(BlockTags.LOGS)).count();
 		double broken = tree.logs.size() - whole + Tree.LEAF_WEIGHS * bruised.size();
 		for (Smash smash : smashes) broken += smash.weight;
+		Crash crash = Crash.of(tree.weight(), broken, !smashes.isEmpty(), hard(level, lays, at -> tree.has(at) || at.equals(cut) || gone.contains(at)));
 		Fall fall = new Fall(level, drawing, new Vector3f((float) axis.x, (float) axis.y, (float) axis.z), ticks,
 			level.getServer().getTickCount(), lays, drops, bruised, middle, spread, cutState, blows, player.getUUID(), smashes,
-			Crash.of(tree.weight(), broken), dropping);
+			crash, Creak.of(tree.weight(), DROP + ticks, crash), Vec3.atCenterOf(cut), dropping);
 		if (drawing.isEmpty()) {
 			land(fall);
 			return;
 		}
 		FALLING.add(fall);
+	}
+
+	/** Whether most of what its logs come to rest on is stone or wood, rather than earth, sand, snow or leaves. */
+	private static boolean hard(ServerLevel level, List<Lay> lays, Predicate<BlockPos> going) {
+		int hard = 0, soft = 0;
+		for (Lay lay : lays) {
+			BlockPos under = lay.at().below();
+			if (!lay.state().is(BlockTags.LOGS) || going.test(under)) continue;
+			BlockState ground = level.getBlockState(under);
+			if (ground.getCollisionShape(level, under).isEmpty()) continue;
+			if (ground.is(BlockTags.MINEABLE_WITH_PICKAXE) || ground.is(BlockTags.MINEABLE_WITH_AXE)) hard++;
+			else soft++;
+		}
+		return hard > soft;
 	}
 
 	/**
@@ -1157,6 +1179,8 @@ public final class Felling {
 	private static void advance(Fall fall, long now) {
 		if (fall.stage == Stage.SHOWN && fall.dropsAt <= now) {
 			for (Piece piece : fall.drawing) if (piece.falls().drops()) lower(piece.display(), 1, DROP);
+			fall.creak.begin(fall.level, fall.cut);
+			lastCreak = fall.creak;
 			fall.stage = Stage.DROPPING;
 		}
 		if (fall.stage == Stage.DROPPING && fall.turnsAt <= now) {
@@ -1173,7 +1197,12 @@ public final class Felling {
 			}
 			fall.stage = Stage.SETTLING;
 		}
+		while (fall.snapped < fall.creak.snaps() && fall.turnsAt + fall.creak.snapAt(fall.snapped) * fall.turnTicks <= now) {
+			fall.creak.snap(fall.level, fall.cut, fall.sound);
+			fall.snapped++;
+		}
 		for (Smash smash : fall.smashes) if (fall.turnsAt + smash.at <= now) smash(fall, smash);
+		if (fall.landsAt - fall.crash.end().lead <= now) crash(fall);
 	}
 
 	/** A smaller tree goes down as the fall reaches it: what of it still stands as it was found breaks, and drops. */
@@ -1247,6 +1276,14 @@ public final class Felling {
 		}
 	}
 
+	/** Heard once: its first branches a moment before the trunk is down. */
+	private static void crash(Fall fall) {
+		if (fall.heard) return;
+		fall.heard = true;
+		lastCrash = fall.crash;
+		fall.crash.sound(fall.level, fall.middle, fall.spread, fall.sound);
+	}
+
 	private static void setDown(Fall fall) {
 		for (Piece piece : fall.drawing) {
 			DRAWN.remove(piece.display().getUUID());
@@ -1279,11 +1316,10 @@ public final class Felling {
 		}
 		Vec3 middle = fall.middle;
 		Vec3 spread = fall.spread;
-		fall.crash.sound(level, middle, spread, fall.sound);
+		crash(fall);
 		// One call, so one packet to each player, however long the trunk lies.
 		level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, fall.sound), middle.x, middle.y, middle.z,
 			fall.crash.dust(), spread.x, spread.y, spread.z, 0.1);
-		lastCrash = fall.crash;
 	}
 
 	/** Sets a landed block down, or drops what it would have given if its place was taken while it fell. */
@@ -1343,6 +1379,8 @@ public final class Felling {
 
 	/** For tests: what the last tree down sounded like. */
 	public static volatile Crash lastCrash;
+	/** What the last tree to start falling was heard to do, for a test to ask. */
+	public static volatile Creak lastCreak;
 
 	/** For tests: the trees in the air now. */
 	public static int falling() {
