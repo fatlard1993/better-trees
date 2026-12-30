@@ -8,6 +8,8 @@ Cut through a tree's trunk with an axe and the whole tree comes down: it drops o
 
 **It lies on the ground, not on a bump.** Each log of a fallen trunk settles down onto whatever is under it, so a trunk over a dip sinks into it instead of bridging it. Flowers, ferns and crops are crushed under it. Where something stands in the trunk's way, a stone, a fence, the rise of a hill, the trunk snaps there: that log drops as a loose log, the thing in the way is left as it was, and the pieces either side lie down on their own. A thick trunk is stiffer: it comes down in one piece, lies straight over a dip, breaks right across where something is in its way, and breaks off where more than three blocks of it would hang over nothing.
 
+**Down a hill it busts up.** What of a trunk comes down more than two blocks below the tree's foot breaks to pieces where it hits, with the branches and leaves over it, and drops in one heap where it first struck instead of lying strewn down the slope. The part still on level ground lies as usual. Fell a tree up the hill or across it and it comes down whole.
+
 Cut it higher up and only what is above the cut falls; the rest stays as a stump.
 
 **It does not fall cleanly through a forest.** Coming down through another tree's crown, it breaks some of it: about one leaf in three that it sweeps through, and one in two where it comes to rest on them, each dropping what decay would have dropped. Only natural leaves: a hedge somebody planted is left alone, and so is every log, which holds its own tree up.

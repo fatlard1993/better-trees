@@ -88,6 +88,10 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * with nothing under it for {@value #DEEPEST} blocks drops as a loose log instead of lying. A trunk
  * thicker than one log is too stiff for that: it settles and breaks in whole lengths ({@link #together}).
  *
+ * <p><b>Downhill.</b> What of the trunk comes down more than {@value #BUSTS} blocks below the tree's own
+ * foot busts up where it hits, and every branch, nest and leaf over it with it: all of it drops in one
+ * heap, where the first log of it struck, rather than lying strewn down the slope in steps.
+ *
  * <p><b>The branches.</b> A branch keeps its shape: each of its logs lands where the turn carries
  * it, lowered as a leaf is, turned with it, so a limb that grew out sideways lies sideways and one
  * that grew out toward the player stands up off the trunk. A branch log breaks into a loose log where
@@ -165,6 +169,9 @@ public final class Felling {
 	/** The furthest a fallen log settles down looking for ground before it drops as a loose log instead. */
 	static final int DEEPEST = 24;
 
+	/** A trunk coming down further than this below the foot of its tree busts up instead of lying there. */
+	static final int BUSTS = 2;
+
 	/** One branch log in this many snaps in the fall with nothing in its way. */
 	static final int SNAPS = 12;
 	/** For tests: off, a branch breaks only where it strikes something. */
@@ -240,13 +247,15 @@ public final class Felling {
 		final Creak creak;
 		final Vec3 cut;
 		final boolean dropping;
+		/** Where each trunk log that busts up downhill hits. */
+		final List<BlockPos> busts;
 		Stage stage = Stage.SHOWN;
 		int snapped;
 		boolean heard;
 
 		Fall(ServerLevel level, List<Piece> drawing, Vector3f axis, int turnTicks, long now, List<Lay> lays,
 				List<Drop> drops, List<BlockPos> bruised, Vec3 middle, Vec3 spread, BlockState sound, List<Blow> blows, UUID chopper,
-				List<Smash> smashes, Crash crash, Creak creak, Vec3 cut, boolean dropping) {
+				List<Smash> smashes, Crash crash, Creak creak, Vec3 cut, boolean dropping, List<BlockPos> busts) {
 			this.level = level;
 			this.drawing = drawing;
 			this.axis = axis;
@@ -271,6 +280,7 @@ public final class Felling {
 			this.creak = creak;
 			this.cut = cut;
 			this.dropping = dropping;
+			this.busts = busts;
 		}
 	}
 
@@ -409,12 +419,28 @@ public final class Felling {
 		List<BlockPos> trunkLogs = new ArrayList<>(trunk);
 		trunkLogs.sort(Comparator.comparingInt((BlockPos log) -> turned.get(log).getY()).thenComparingInt(log -> along(log, cut, toward)));
 		TreeMap<Integer, Integer> sinks = new TreeMap<>();
+		int holds = stump(level, cut) + BUSTS;
+		List<BlockPos> busted = new ArrayList<>();
+		BlockPos heap = null;
 		Set<BlockPos> laidTrunk = new HashSet<>();
 		Map<BlockPos, BlockPos> rests = trunk.stream().anyMatch(log -> !(log.getX() == cut.getX() && log.getZ() == cut.getZ()))
 			? together(trunkLogs, turned, landing) : null;
 		for (BlockPos log : trunkLogs) {
 			BlockPos at = turned.get(log);
 			BlockPos rest = rests == null ? landing.settle(at) : rests.get(log);
+			boolean over = rest == null && landing.clear(at) && landing.settle(at) == null;
+			if (over || rest != null && at.getY() - rest.getY() > holds) {
+				int sink = over ? DEEPEST + 1 : at.getY() - rest.getY();
+				if (at.getY() == row) sinks.merge(along(at, cut, toward), sink, Math::min);
+				settled.put(log, sink);
+				if (busted.isEmpty() || along(at, cut, toward) < along(turned.get(busted.getFirst()), cut, toward)) {
+					busted.addFirst(log);
+					heap = over ? at : rest;
+				} else {
+					busted.add(log);
+				}
+				continue;
+			}
 			if (rest == null) {
 				addDrop(drops, at, stacks.get(log));
 				continue;
@@ -429,13 +455,20 @@ public final class Felling {
 			if (at.getY() == row) sinks.merge(along(at, cut, toward), sink, Math::min);
 		}
 
+		for (BlockPos log : busted) addDrop(drops, heap, stacks.get(log));
+
 		// The branches, as they grew, but for what they strike: where they land, on the way down, or by chance.
 		List<BlockPos> branchLogs = new ArrayList<>();
 		for (BlockPos log : tree.logs.keySet()) if (!trunk.contains(log)) branchLogs.add(log);
 		branchLogs.sort(Comparator.comparingInt(log -> turned.get(log).getY()));
 		Map<BlockPos, BlockPos> resting = new HashMap<>();
 		for (BlockPos log : branchLogs) {
-			BlockPos rest = turned.get(log).below(nearest(sinks, along(turned.get(log), cut, toward)));
+			int sink = nearest(sinks, along(turned.get(log), cut, toward));
+			if (sink > holds) {
+				settled.put(log, sink);
+				continue;
+			}
+			BlockPos rest = turned.get(log).below(sink);
 			if (!landing.clear(rest) || struck(level, tree, cut, gone, log, pivot, axis) || snapsByChance && level.getRandom().nextInt(SNAPS) == 0) continue;
 			landing.claim(rest);
 			resting.put(log, rest);
@@ -445,7 +478,7 @@ public final class Felling {
 			BlockPos rest = resting.get(log);
 			if (rest == null || !joined.contains(log)) {
 				if (rest != null) landing.release(rest);
-				addDrop(drops, turned.get(log), stacks.get(log));
+				addDrop(drops, settled.containsKey(log) ? heap : turned.get(log), stacks.get(log));
 				continue;
 			}
 			lays.add(new Lay(rest, turnedLog(tree.logs.get(log), lying), stacks.get(log)));
@@ -458,6 +491,11 @@ public final class Felling {
 		for (Map.Entry<BlockPos, BlockState> nest : tree.nests.entrySet()) {
 			BlockPos at = turned.get(nest.getKey());
 			int sink = nearest(sinks, along(at, cut, toward));
+			if (sink > holds) {
+				addDrop(drops, heap, stacks.get(nest.getKey()));
+				settled.put(nest.getKey(), sink);
+				continue;
+			}
 			BlockPos rest = at.below(sink);
 			if (at.getY() < row || !hangsOn(nest.getKey(), landedWood) || !landing.clear(rest)) {
 				addDrop(drops, at, stacks.get(nest.getKey()));
@@ -473,11 +511,16 @@ public final class Felling {
 		leaves.sort(Comparator.comparingInt(leaf -> turned.get(leaf.getKey()).getY()));
 		for (Map.Entry<BlockPos, BlockState> leaf : leaves) {
 			BlockPos at = turned.get(leaf.getKey());
+			int sink = nearest(sinks, along(at, cut, toward));
+			if (sink > holds) {
+				addDrop(drops, heap, stacks.get(leaf.getKey()));
+				settled.put(leaf.getKey(), sink);
+				continue;
+			}
 			if (at.getY() < row) {
 				addDrop(drops, at, stacks.get(leaf.getKey()));
 				continue;
 			}
-			int sink = nearest(sinks, along(at, cut, toward));
 			BlockPos rest = at.below(sink);
 			// Wood crushes a flower or a crop where it lands. A leaf is not heavy enough, and breaks on it.
 			BlockState onto = level.getBlockState(rest);
@@ -553,12 +596,24 @@ public final class Felling {
 		Crash crash = Crash.of(tree.weight(), broken, !smashes.isEmpty(), hard(level, lays, at -> tree.has(at) || at.equals(cut) || gone.contains(at)));
 		Fall fall = new Fall(level, drawing, new Vector3f((float) axis.x, (float) axis.y, (float) axis.z), ticks,
 			level.getServer().getTickCount(), lays, drops, bruised, middle, spread, cutState, blows, player.getUUID(), smashes,
-			crash, Creak.of(tree.weight(), DROP + ticks, crash), Vec3.atCenterOf(cut), dropping);
+			crash, Creak.of(tree.weight(), DROP + ticks, crash), Vec3.atCenterOf(cut), dropping,
+			busted.stream().map(log -> turned.get(log).below(settled.get(log))).toList());
 		if (drawing.isEmpty()) {
 			land(fall);
 			return;
 		}
 		FALLING.add(fall);
+	}
+
+	/** How many blocks of the tree are left standing under the cut: its logs, or the roots it stands up on. */
+	private static int stump(ServerLevel level, BlockPos cut) {
+		int stump = 0;
+		while (stump < DEEPEST) {
+			BlockState under = level.getBlockState(cut.below(stump + 1));
+			if (!under.is(BlockTags.LOGS) && !under.is(Blocks.MANGROVE_ROOTS) && !under.is(Blocks.MUDDY_MANGROVE_ROOTS)) break;
+			stump++;
+		}
+		return stump;
 	}
 
 	/** Whether most of what its logs come to rest on is stone or wood, rather than earth, sand, snow or leaves. */
@@ -1320,6 +1375,11 @@ public final class Felling {
 		// One call, so one packet to each player, however long the trunk lies.
 		level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, fall.sound), middle.x, middle.y, middle.z,
 			fall.crash.dust(), spread.x, spread.y, spread.z, 0.1);
+		// Splinters where it busts up, at no more places than a client wants telling of.
+		for (int i = 0; i < fall.busts.size(); i += 1 + fall.busts.size() / 16) {
+			Vec3 at = Vec3.atCenterOf(fall.busts.get(i));
+			level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, fall.sound), at.x, at.y, at.z, 24, 0.4, 0.4, 0.4, 0.15);
+		}
 	}
 
 	/** Sets a landed block down, or drops what it would have given if its place was taken while it fell. */
