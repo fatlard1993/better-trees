@@ -4,6 +4,9 @@
 		"Canopies that taper off instead of ending in a flat green cube, trees that come down whole when you cut through the trunk, trees that now and then grow far larger than they should, and saplings that plant themselves."
 	],
 	"versions": {
+		"1.3.13": [
+			"New dark and crimson forests are made without thousands of errors in the log."
+		],
 		"1.3.12": [
 			"A tree felled down a hill busts up where it hits and drops in one heap, instead of lying strewn down the slope."
 		],
