@@ -71,22 +71,27 @@ public final class AncientMushrooms {
 		List<BlockPos> pinches = new ArrayList<>();
 		for (BlockPos pos : BlockPos.betweenClosed(
 				origin.offset(-reach, 0, -reach), origin.offset(reach, height, reach))) {
-			if (!level.getBlockState(pos).isAir()) continue;
+			if (!there(level, pos).isAir()) continue;
 
-			boolean north = level.getBlockState(pos.north()).is(cap.getBlock());
-			boolean south = level.getBlockState(pos.south()).is(cap.getBlock());
-			boolean east = level.getBlockState(pos.east()).is(cap.getBlock());
-			boolean west = level.getBlockState(pos.west()).is(cap.getBlock());
+			boolean north = there(level, pos.north()).is(cap.getBlock());
+			boolean south = there(level, pos.south()).is(cap.getBlock());
+			boolean east = there(level, pos.east()).is(cap.getBlock());
+			boolean west = there(level, pos.west()).is(cap.getBlock());
 			if (!(north || south) || !(east || west) || north == south || east == west) continue;
 
 			BlockPos across = (north ? pos.north() : pos.south()).relative(east ? Direction.EAST : Direction.WEST);
-			if (level.getBlockState(across).is(cap.getBlock())) continue;
+			if (there(level, across).is(cap.getBlock())) continue;
 
 			pinches.add(pos.immutable());
 		}
 		// Collected first: filling as it goes would let one corner make another out of the block it
 		// just placed, and a mushroom would grow square corners outward a ring at a time.
 		for (BlockPos pos : pinches) put(level, pos, cap, cap);
+	}
+
+	/** What stands here; past the worldgen fence nothing does, and the land there is not even asked. */
+	private static BlockState there(WorldGenLevel level, BlockPos pos) {
+		return AncientTrees.reachable(pos) ? level.getBlockState(pos) : Blocks.AIR.defaultBlockState();
 	}
 
 	private static void amplify(WorldGenLevel level, RandomSource random, BlockPos origin,

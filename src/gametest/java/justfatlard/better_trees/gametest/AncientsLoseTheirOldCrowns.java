@@ -1,6 +1,9 @@
 package justfatlard.better_trees.gametest;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import justfatlard.better_trees.AncientMushrooms;
+import justfatlard.better_trees.AncientTrees;
 import justfatlard.better_trees.LeafStairsBlock;
 import justfatlard.better_trees.LeafStairsProcessor;
 import justfatlard.pandorical.gametest.Pictures;
@@ -15,6 +18,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -75,6 +79,14 @@ public final class AncientsLoseTheirOldCrowns implements FabricClientGameTest {
 					Blocks.CRIMSON_STEM.defaultBlockState(), Blocks.NETHER_WART_BLOCK.defaultBlockState(),
 					Blocks.SHROOMLIGHT.defaultBlockState(), true);
 			});
+			server.runOnServer(s -> {
+				BlockPos far = new BlockPos(x, y, z - 48);
+				for (boolean ancient : new boolean[] {false, true}) {
+					for (Block cap : new Block[] {Blocks.RED_MUSHROOM_BLOCK, Blocks.BROWN_MUSHROOM_BLOCK, Blocks.NETHER_WART_BLOCK}) {
+						staysInside(s.overworld(), far, cap, ancient);
+					}
+				}
+			});
 			context.waitTicks(40);
 
 			server.runOnServer(s -> {
@@ -108,6 +120,37 @@ public final class AncientsLoseTheirOldCrowns implements FabricClientGameTest {
 			context.waitTicks(60);
 			context.takeScreenshot(TestScreenshotOptions.of("ancient-fungus-one-crown").withSize(WIDTH, HEIGHT).disableCounterPrefix());
 		}
+	}
+
+	/**
+	 * Grown while the world is being made, one asks nothing of the land past its fence. That land is not
+	 * there yet, and the game logs an error for every block of it somebody asks for.
+	 */
+	private static void staysInside(ServerLevel level, BlockPos at, Block cap, boolean ancient) {
+		int[] furthest = {0, 0};
+		WorldGenLevel watched = (WorldGenLevel) Proxy.newProxyInstance(WorldGenLevel.class.getClassLoader(), new Class<?>[] {WorldGenLevel.class}, (proxy, method, args) -> {
+			if (method.getName().equals("getBlockState") || method.getName().equals("setBlock")) {
+				BlockPos pos = (BlockPos) args[0];
+				furthest[0] = Math.max(furthest[0], Math.max(Math.abs(pos.getX() - at.getX()), Math.abs(pos.getZ() - at.getZ())));
+				furthest[1]++;
+			}
+			try {
+				return method.invoke(level, args);
+			} catch (InvocationTargetException e) {
+				throw e.getCause();
+			}
+		});
+		boolean fungus = cap == Blocks.NETHER_WART_BLOCK;
+		for (int up = 0; up < 6; up++) level.setBlockAndUpdate(at.above(up), (fungus ? Blocks.CRIMSON_STEM : Blocks.MUSHROOM_STEM).defaultBlockState());
+		AncientTrees.limitReachTo(at);
+		try {
+			AncientMushrooms.finish(watched, RandomSource.create(4L), at, level.getBlockState(at), cap.defaultBlockState(),
+				fungus ? Blocks.SHROOMLIGHT.defaultBlockState() : null, ancient);
+		} finally {
+			AncientTrees.clearReachLimit();
+		}
+		check(furthest[1] > 100, "only " + furthest[1] + " blocks were looked at, so nothing was watched");
+		check(furthest[0] <= AncientTrees.WORLDGEN_REACH, (ancient ? "an ancient " : "a ") + cap + " looked " + furthest[0] + " blocks off while the world was made");
 	}
 
 	private static void capOnlyAtTop(ServerLevel level, BlockPos at, Block stem, int layers) {
